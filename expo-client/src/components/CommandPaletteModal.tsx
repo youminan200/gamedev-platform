@@ -19,6 +19,10 @@ interface Props {
   onOpenCapsuleSim?: () => void;
   onOpenBalanceLab?: () => void;
   onOpenI18nBuilder?: () => void;
+  onOpenDialogueStudio?: () => void;
+  onOpenDevSprint?: () => void;
+  onOpenHudStudio?: () => void;
+  onOpenRevenueTax?: () => void;
   onOpenSteamGrowth: () => void;
   onToggleTheme: () => void;
 }
@@ -47,6 +51,10 @@ export const CommandPaletteModal: React.FC<Props> = ({
   onOpenCapsuleSim,
   onOpenBalanceLab,
   onOpenI18nBuilder,
+  onOpenDialogueStudio,
+  onOpenDevSprint,
+  onOpenHudStudio,
+  onOpenRevenueTax,
   onOpenSteamGrowth,
   onToggleTheme,
 }) => {
@@ -71,6 +79,10 @@ export const CommandPaletteModal: React.FC<Props> = ({
     { id: 'act-shader', kind: 'ACTION', title: '✨ 2D 셰이더 · 타격감(Juice) 라이브 실험실', subtitle: 'Unity HLSL / Godot .gdshader 코드 생성 & 공유', onSelect: () => onOpenShaderLab?.() },
     { id: 'act-balance', kind: 'ACTION', title: '⚖️ 전투 DPS · EXP 곡선 · 천장 드랍률 10,000회 시뮬', subtitle: 'BalanceEconomyLabModal 열기', onSelect: () => onOpenBalanceLab?.() },
     { id: 'act-i18n', kind: 'ACTION', title: '🌐 다국어(KR·EN·JA·ZH) 로컬라이징 시트 빌더', subtitle: 'Unity/Godot CSV · JSON 내보내기', onSelect: () => onOpenI18nBuilder?.() },
+    { id: 'act-dlg', kind: 'ACTION', title: '💬 분기 대화 · NPC 퀘스트 트리 편집기', subtitle: 'Yarn / JSON / Unity 내보내기 & 플레이테스트', onSelect: () => onOpenDialogueStudio?.() },
+    { id: 'act-sprint', kind: 'ACTION', title: '⏱️ 개발 스프린트 칸반 & 25분 뽀모도로 타이머', subtitle: '완료 태스크 ➔ 개발일지 초안 전송', onSelect: () => onOpenDevSprint?.() },
+    { id: 'act-hud', kind: 'ACTION', title: '🎛️ 게임 UI/HUD 9-Slice · 게임패드 프롬프트 키트', subtitle: '투명 PNG & Asset Forge CC0 등록', onSelect: () => onOpenHudStudio?.() },
+    { id: 'act-rev', kind: 'ACTION', title: '💰 한국 인디개발자 실수령액 · W-8BEN · 계약서 체크', subtitle: '원화 정산액 & 독소조항 체크리스트', onSelect: () => onOpenRevenueTax?.() },
     { id: 'act-capsule', kind: 'ACTION', title: '🖼️ 스팀 캡슐 · 썸네일 가독성 시뮬레이터', subtitle: 'Steam 검색·스팀 덱·피처드 비교', onSelect: () => onOpenCapsuleSim?.() },
     { id: 'act-teamv2', kind: 'ACTION', title: '🤝 팀원 모집 2.0 (수익배분·포트폴리오 자동 첨부)', subtitle: 'TeamBoardV2Modal 열기', onSelect: () => onOpenTeamBoardV2?.() },
     { id: 'act-promo', kind: 'ACTION', title: '📣 스팀 품앗이 · 번들 합작 · 스트리머 키 배포 보드', subtitle: 'CrossPromoModal 열기', onSelect: onOpenCrossPromo },

@@ -6,6 +6,7 @@ import { NeumorphView } from '../components/NeumorphView';
 import { Asset3DViewer } from '../components/Asset3DViewer';
 import { SfxForgeModal } from '../components/SfxForgeModal';
 import { ShaderVfxLabModal } from '../components/ShaderVfxLabModal';
+import { GameHudStudioModal } from '../components/GameHudStudioModal';
 import { Asset } from '../models/DevLog';
 
 type SpriteGridMode = '1x1' | '4x1' | '4x4';
@@ -107,6 +108,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
   const [pixelModalVisible, setPixelModalVisible] = useState(false);
   const [sfxModalVisible, setSfxModalVisible] = useState(false);
   const [shaderModalVisible, setShaderModalVisible] = useState(false);
+  const [hudModalVisible, setHudModalVisible] = useState(false);
   const [remixTarget, setRemixTarget] = useState<{ url: string; title: string } | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
@@ -838,6 +840,12 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                 <Text style={[styles.uploadButtonText, { color: Theme.isDark ? '#D8B4FE' : '#6D28D9' }]}>✨ 셰이더 랩</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                style={[styles.uploadButton, { backgroundColor: Theme.isDark ? 'rgba(34, 197, 94, 0.16)' : '#ECFDF5', borderColor: '#22C55E' }]}
+                onPress={() => setHudModalVisible(true)}
+              >
+                <Text style={[styles.uploadButtonText, { color: Theme.isDark ? '#4ADE80' : '#047857' }]}>🎛️ HUD 키트</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 style={[styles.uploadButton, { backgroundColor: Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7', borderColor: '#F59E0B' }]}
                 onPress={() => setPixelModalVisible(true)}
               >
@@ -1037,6 +1045,12 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
       <ShaderVfxLabModal
         visible={shaderModalVisible}
         onClose={() => setShaderModalVisible(false)}
+        onPublished={fetchAssets}
+        onRequireLogin={onRequireLogin}
+      />
+      <GameHudStudioModal
+        visible={hudModalVisible}
+        onClose={() => setHudModalVisible(false)}
         onPublished={fetchAssets}
         onRequireLogin={onRequireLogin}
       />

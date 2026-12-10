@@ -397,6 +397,41 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
       {/* 🟩 Wave 8 Feature 2: Real DB Dev Streak & 12-Week Activity Heatmap */}
       <DevStreakHeatmap username={username} />
 
+      {/* 🏷️ Wave 12 Feature 3: GitHub README Live SVG Creator Badge */}
+      <NeumorphView
+        radius={12}
+        style={{
+          marginHorizontal: 16,
+          marginBottom: 16,
+          padding: 13,
+          backgroundColor: Theme.colors.surface,
+          borderWidth: 1,
+          borderColor: '#A855F7',
+        }}
+      >
+        <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#C084FC', fontFamily: 'monospace', marginBottom: 4 }}>
+          🏷️ GITHUB_README_BADGE // 실시간 개발자 SVG 배지
+        </Text>
+        <Text selectable style={{ fontSize: 10.5, color: Theme.colors.textLight, fontFamily: 'monospace', marginBottom: 8 }}>
+          {`[![DevGround](https://gamedev-platform.onrender.com/api/embed/user/${encodeURIComponent(username)}.svg)](https://gamedev-platform-expo-client.vercel.app)`}
+        </Text>
+        <TouchableOpacity
+          onPress={() => {
+            const md = `[![DevGround](https://gamedev-platform.onrender.com/api/embed/user/${encodeURIComponent(username)}.svg)](https://gamedev-platform-expo-client.vercel.app)`;
+            if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+              navigator.clipboard.writeText(md).catch(() => {});
+            }
+            setCardCopied(true);
+            setTimeout(() => setCardCopied(false), 1800);
+          }}
+          style={{ backgroundColor: cardCopied ? '#22C55E' : '#A855F7', paddingVertical: 8, borderRadius: 6, alignItems: 'center' }}
+        >
+          <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#FFF', fontFamily: 'monospace' }}>
+            {cardCopied ? '✅ 마크다운 배지 복사 완료!' : '📋 GitHub README 배지 마크다운 복사'}
+          </Text>
+        </TouchableOpacity>
+      </NeumorphView>
+
       {/* 🛡️ Wave 10 Feature 5: Server Storage & DB Operations Diagnostics */}
       {storageHealth && (
         <NeumorphView

@@ -780,6 +780,36 @@ export const ProjectHubModal: React.FC<Props> = ({
                           {copiedIngameKey === 'code' ? '✅ 연동 스니펫 복사 완료!' : `📋 ${ingameEngine} 인게임 뉴스 연동 코드 복사`}
                         </Text>
                       </TouchableOpacity>
+
+                      {/* 🏷️ Wave 12 Feature 3: Dynamic SVG Badge for GitHub README / Notion */}
+                      {(() => {
+                        const svgUrl = `https://gamedev-platform.onrender.com/api/embed/project/${encodeURIComponent(detailData.project.title)}.svg${codeSuffix}`;
+                        const mdBadge = `[![DevGround](${svgUrl})](https://gamedev-platform-expo-client.vercel.app/?project=${encodeURIComponent(detailData.project.title)})`;
+                        return (
+                          <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: '#A855F7', borderRadius: 8, padding: 10, gap: 6 }}>
+                            <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#C084FC', fontFamily: 'monospace' }}>
+                              🏷️ GitHub README · 노션 실시간 SVG 상태 배지
+                            </Text>
+                            <Text selectable style={{ fontSize: 10.5, color: Theme.colors.textLight, fontFamily: 'monospace' }}>
+                              {mdBadge}
+                            </Text>
+                            <TouchableOpacity
+                              onPress={() => {
+                                if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+                                  navigator.clipboard.writeText(mdBadge).catch(() => {});
+                                }
+                                setCopiedIngameKey('url');
+                                setTimeout(() => setCopiedIngameKey(null), 1600);
+                              }}
+                              style={{ backgroundColor: '#1E293B', borderWidth: 1, borderColor: '#A855F7', paddingVertical: 7, borderRadius: 6, alignItems: 'center' }}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '800', color: '#E9D5FF', fontFamily: 'monospace' }}>
+                                📋 GitHub README 마크다운 배지 복사
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        );
+                      })()}
                     </View>
                   );
                 })() : (

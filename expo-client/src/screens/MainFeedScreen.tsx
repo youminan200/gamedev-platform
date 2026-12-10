@@ -22,6 +22,10 @@ import { PwaInstallBanner } from '../components/PwaInstallBanner';
 import { SteamCapsuleSimulatorModal } from '../components/SteamCapsuleSimulatorModal';
 import { BalanceEconomyLabModal } from '../components/BalanceEconomyLabModal';
 import { LocalizationBuilderModal } from '../components/LocalizationBuilderModal';
+import { DialogueStudioModal } from '../components/DialogueStudioModal';
+import { DevSprintModal } from '../components/DevSprintModal';
+import { GameHudStudioModal } from '../components/GameHudStudioModal';
+import { IndieRevenueTaxModal } from '../components/IndieRevenueTaxModal';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -69,6 +73,10 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [capsuleSimOpen, setCapsuleSimOpen] = useState<boolean>(false);
   const [balanceLabOpen, setBalanceLabOpen] = useState<boolean>(false);
   const [i18nBuilderOpen, setI18nBuilderOpen] = useState<boolean>(false);
+  const [dialogueStudioOpen, setDialogueStudioOpen] = useState<boolean>(false);
+  const [devSprintOpen, setDevSprintOpen] = useState<boolean>(false);
+  const [hudStudioOpen, setHudStudioOpen] = useState<boolean>(false);
+  const [revenueTaxOpen, setRevenueTaxOpen] = useState<boolean>(false);
   const [weeklyRankMap, setWeeklyRankMap] = useState<Record<string, number>>({});
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => ApiClient.getBookmarks('devlog'));
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -1643,6 +1651,26 @@ public class EnemyFollowOptimized : MonoBehaviour
               >
                 <Text style={[styles.quietActionText, { color: '#4ADE80' }]}>🌐 다국어 i18n 빌더</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setDialogueStudioOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#A855F7' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#C084FC' }]}>💬 분기 대화 툴</Text>
+              </TouchableOpacity>
+              {Platform.OS === 'web' && (
+                <TouchableOpacity
+                  onPress={() => { setLauncherMenu(null); setHudStudioOpen(true); }}
+                  style={[styles.quietAction, { borderColor: '#00E5FF' }]}
+                >
+                  <Text style={[styles.quietActionText, { color: '#00E5FF' }]}>🎛️ HUD 키트</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setDevSprintOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#FF6B2C' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#FB923C' }]}>⏱️ 스프린트·뽀모도로</Text>
+              </TouchableOpacity>
             </View>
           )}
 
@@ -1713,6 +1741,12 @@ public class EnemyFollowOptimized : MonoBehaviour
                 style={[styles.quietAction, { borderColor: '#22C55E' }]}
               >
                 <Text style={styles.quietActionText}>💼 수익·프레스킷·행사</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setRevenueTaxOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#22C55E' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#4ADE80' }]}>💰 실수령액·계약서</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -7145,6 +7179,28 @@ public class EnemyFollowOptimized : MonoBehaviour
         visible={i18nBuilderOpen}
         onClose={() => setI18nBuilderOpen(false)}
       />
+      <DialogueStudioModal
+        visible={dialogueStudioOpen}
+        onClose={() => setDialogueStudioOpen(false)}
+      />
+      <DevSprintModal
+        visible={devSprintOpen}
+        onClose={() => setDevSprintOpen(false)}
+        onSendToDevLog={() => {
+          if (onOpenPostingWithDraft) onOpenPostingWithDraft();
+          else onPostClick();
+        }}
+      />
+      <GameHudStudioModal
+        visible={hudStudioOpen}
+        onClose={() => setHudStudioOpen(false)}
+        onPublished={() => onOpenAssetHub?.()}
+        onRequireLogin={onAuthClick}
+      />
+      <IndieRevenueTaxModal
+        visible={revenueTaxOpen}
+        onClose={() => setRevenueTaxOpen(false)}
+      />
       <CommandPaletteModal
         visible={cmdPaletteOpen}
         onClose={() => setCmdPaletteOpen(false)}
@@ -7164,6 +7220,10 @@ public class EnemyFollowOptimized : MonoBehaviour
         onOpenCapsuleSim={() => setCapsuleSimOpen(true)}
         onOpenBalanceLab={() => setBalanceLabOpen(true)}
         onOpenI18nBuilder={() => setI18nBuilderOpen(true)}
+        onOpenDialogueStudio={() => setDialogueStudioOpen(true)}
+        onOpenDevSprint={() => setDevSprintOpen(true)}
+        onOpenHudStudio={() => setHudStudioOpen(true)}
+        onOpenRevenueTax={() => setRevenueTaxOpen(true)}
         onOpenSteamGrowth={() => setSteamGrowthOpen(true)}
         onToggleTheme={handleToggleTheme}
       />

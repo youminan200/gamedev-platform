@@ -4255,6 +4255,76 @@ app.get('/api/public/projects/:title/news.json', (req, res) => {
   });
 });
 
+// Wave 12 Feature 3: Dynamic SVG Embed Badges for GitHub README / Notion / Blogs
+app.get('/api/embed/project/:title.svg', (req, res) => {
+  const title = decodeURIComponent(String(req.params.title || '')).replace(/\.svg$/i, '').trim();
+  const rows = db.prepare(`
+    SELECT d.progress_pct, d.likes, u.username as author
+    FROM devlogs d JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ?
+    ORDER BY d.id DESC
+  `).all(title) as any[];
+
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=120');
+
+  if (rows.length === 0) {
+    return res.send(`<svg xmlns="http://www.w3.org/2000/svg" width="440" height="100" viewBox="0 0 440 100"><rect width="440" height="100" rx="12" fill="#0B0F16" stroke="#334155" stroke-width="1.5"/><text x="20" y="55" fill="#94A3B8" font-family="monospace" font-size="14" font-weight="bold">DevGround · Project Not Found</text></svg>`);
+  }
+
+  const author = String(rows[0].author || 'IndieDev');
+  const privacy = getProjectPrivacy(title, author);
+  const suppliedCode = String(req.query?.code || '').trim();
+  if (privacy.is_private && (!privacy.access_code || suppliedCode !== privacy.access_code)) {
+    return res.send(`<svg xmlns="http://www.w3.org/2000/svg" width="440" height="100" viewBox="0 0 440 100"><rect width="440" height="100" rx="12" fill="#0B0F16" stroke="#F59E0B" stroke-width="1.5"/><text x="20" y="44" fill="#FBBF24" font-family="monospace" font-size="13" font-weight="bold">🔒 Private Indie Project on DevGround</text><text x="20" y="68" fill="#94A3B8" font-family="monospace" font-size="11">Invited access code required</text></svg>`);
+  }
+
+  const progress = Math.max(0, Math.min(100, Math.max(...rows.map((r) => Number(r.progress_pct || 0)))));
+  const totalLikes = rows.reduce((s, r) => s + Number(r.likes || 0), 0);
+  const latestRel = db.prepare('SELECT version FROM project_releases WHERE project_title = ? ORDER BY id DESC LIMIT 1').get(title) as any;
+  const verText = latestRel?.version ? String(latestRel.version) : 'DEV';
+  const barW = Math.round((396 * progress) / 100);
+
+  res.send(`<svg xmlns="http://www.w3.org/2000/svg" width="440" height="118" viewBox="0 0 440 118">
+  <rect width="440" height="118" rx="12" fill="#0B0F16" stroke="#00E5FF" stroke-width="1.5"/>
+  <rect x="20" y="16" width="84" height="20" rx="5" fill="#FF6B2C"/>
+  <text x="28" y="30" fill="#FFFFFF" font-family="monospace" font-size="11" font-weight="bold">DEVGROUND</text>
+  <rect x="336" y="16" width="84" height="20" rx="5" fill="#162032" stroke="#00E5FF" stroke-width="1"/>
+  <text x="346" y="30" fill="#00E5FF" font-family="monospace" font-size="11" font-weight="bold">${escapeHtml(verText.slice(0, 10))}</text>
+  <text x="20" y="58" fill="#F8FAFC" font-family="sans-serif" font-size="16" font-weight="bold">${escapeHtml(title.slice(0, 32))}</text>
+  <text x="20" y="77" fill="#94A3B8" font-family="monospace" font-size="11">@${escapeHtml(author)} · DevLogs ${rows.length} · Likes ${totalLikes} · Progress ${progress}%</text>
+  <rect x="20" y="88" width="396" height="10" rx="5" fill="#1E293B"/>
+  <rect x="20" y="88" width="${barW}" height="10" rx="5" fill="#10B981"/>
+</svg>`);
+});
+
+app.get('/api/embed/user/:username.svg', (req, res) => {
+  const uname = decodeURIComponent(String(req.params.username || '')).replace(/\.svg$/i, '').trim();
+  const user: any = db.prepare('SELECT id, username, COALESCE(engine, \'Unity\') as engine FROM users WHERE username = ?').get(uname);
+
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=120');
+
+  if (!user) {
+    return res.send(`<svg xmlns="http://www.w3.org/2000/svg" width="440" height="100" viewBox="0 0 440 100"><rect width="440" height="100" rx="12" fill="#0B0F16" stroke="#334155" stroke-width="1.5"/><text x="20" y="55" fill="#94A3B8" font-family="monospace" font-size="14">Creator Not Found on DevGround</text></svg>`);
+  }
+
+  const devlogCount = Number((db.prepare('SELECT COUNT(*) as c FROM devlogs WHERE user_id = ?').get(user.id) as any)?.c || 0);
+  const assetCount = Number((db.prepare('SELECT COUNT(*) as c FROM assets WHERE user_id = ?').get(user.id) as any)?.c || 0);
+  const likesCount = Number((db.prepare('SELECT COALESCE(SUM(likes), 0) as s FROM devlogs WHERE user_id = ?').get(user.id) as any)?.s || 0);
+  const activeDays = (db.prepare("SELECT COUNT(DISTINCT date(created_at)) as c FROM devlogs WHERE user_id = ? AND created_at >= date('now', '-90 days')").get(user.id) as any)?.c || 0;
+
+  res.send(`<svg xmlns="http://www.w3.org/2000/svg" width="440" height="114" viewBox="0 0 440 114">
+  <rect width="440" height="114" rx="12" fill="#0B0F16" stroke="#A855F7" stroke-width="1.5"/>
+  <rect x="20" y="16" width="128" height="20" rx="5" fill="#A855F7"/>
+  <text x="28" y="30" fill="#FFFFFF" font-family="monospace" font-size="11" font-weight="bold">DEVGROUND CREATOR</text>
+  <rect x="330" y="16" width="90" height="20" rx="5" fill="#1E293B" stroke="#F97316" stroke-width="1"/>
+  <text x="340" y="30" fill="#FB923C" font-family="monospace" font-size="11" font-weight="bold">${escapeHtml(String(user.engine).slice(0, 10))}</text>
+  <text x="20" y="60" fill="#F8FAFC" font-family="monospace" font-size="17" font-weight="bold">@${escapeHtml(user.username)}</text>
+  <text x="20" y="88" fill="#38BDF8" font-family="monospace" font-size="12" font-weight="bold">DevLogs: ${devlogCount}  |  Assets: ${assetCount}  |  Likes: ${likesCount}  |  Active(90d): ${activeDays}d</text>
+</svg>`);
+});
+
 app.get('/api/projects/:title/analytics', authenticateToken, (req: any, res: any) => {
   const title = decodeURIComponent(String(req.params.title || '')).trim();
   if (!title) return res.status(400).json({ error: 'Project title required' });
