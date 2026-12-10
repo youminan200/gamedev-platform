@@ -45,8 +45,10 @@ export const ProjectHubModal: React.FC<Props> = ({
   const [roadmapDesc, setRoadmapDesc] = useState('');
   const [addingRoadmap, setAddingRoadmap] = useState(false);
 
-  // Wave 10: Detail Tabs + Releases + Creator Analytics
-  const [detailTab, setDetailTab] = useState<'overview' | 'releases' | 'analytics'>('overview');
+  // Wave 10 & 11: Detail Tabs + Releases + Creator Analytics + In-Game News API
+  const [detailTab, setDetailTab] = useState<'overview' | 'releases' | 'analytics' | 'ingame'>('overview');
+  const [ingameEngine, setIngameEngine] = useState<'Unity' | 'Godot'>('Unity');
+  const [copiedIngameKey, setCopiedIngameKey] = useState<'url' | 'code' | null>(null);
   const [relVersion, setRelVersion] = useState('');
   const [relChannel, setRelChannel] = useState<'alpha' | 'beta' | 'demo' | 'release'>('alpha');
   const [relChangelog, setRelChangelog] = useState('');
@@ -481,8 +483,9 @@ export const ProjectHubModal: React.FC<Props> = ({
                   {([
                     { k: 'overview', l: '🏠 개요 · 로드맵 · 타임라인' },
                     { k: 'releases', l: `📦 빌드 릴리즈 (${detailData.releases?.length || 0})` },
+                    { k: 'ingame', l: '📡 인게임 패치노트 API' },
                     ...(detailData.project.is_owner ? [{ k: 'analytics', l: '📊 크리에이터 통계' }] : []),
-                  ] as Array<{ k: 'overview' | 'releases' | 'analytics'; l: string }>).map((t) => {
+                  ] as Array<{ k: 'overview' | 'releases' | 'analytics' | 'ingame'; l: string }>).map((t) => {
                     const active = detailTab === t.k;
                     return (
                       <TouchableOpacity
@@ -690,7 +693,96 @@ export const ProjectHubModal: React.FC<Props> = ({
                       </>
                     )}
                   </View>
-                ) : (
+                ) : detailTab === 'ingame' ? (() => {
+                  const codeSuffix =
+                    detailData.project.is_private && detailData.project.access_code
+                      ? `?code=${encodeURIComponent(detailData.project.access_code)}`
+                      : '';
+                  const newsApiUrl = `https://gamedev-platform.onrender.com/api/public/projects/${encodeURIComponent(detailData.project.title)}/news.json${codeSuffix}`;
+                  const snippet =
+                    ingameEngine === 'Unity'
+                      ? `// UnityWebRequest — 타이틀 화면에 DevGround 최신 패치노트 바로 띄우기\nIEnumerator LoadDevGroundNews() {\n    using var req = UnityEngine.Networking.UnityWebRequest.Get("${newsApiUrl}");\n    yield return req.SendWebRequest();\n    if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success) {\n        Debug.Log("DevGround News JSON: " + req.downloadHandler.text);\n    }\n}`
+                      : `# Godot 4 HTTPRequest — 타이틀 화면에 DevGround 최신 패치노트 바로 띄우기\nfunc _ready():\n    var http = HTTPRequest.new()\n    add_child(http)\n    http.request_completed.connect(func(_res, _code, _hdrs, body):\n        var data = JSON.parse_string(body.get_string_from_utf8())\n        print("Latest Release: ", data.get("latest_release"))\n    )\n    http.request("${newsApiUrl}")`;
+
+                  return (
+                    <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: '#00E5FF', borderRadius: 12, padding: 14, gap: 12 }}>
+                      <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+                        📡 IN_GAME_NEWS_API // 게임 타이틀 화면 실시간 패치노트 연동
+                      </Text>
+                      <Text style={{ fontSize: 12, color: Theme.colors.textLight, lineHeight: 18 }}>
+                        프로젝트 허브에 빌드 릴리즈나 개발일지를 올리면 아래 공개 JSON 피드가 자동 갱신됩니다. 게임 클라이언트에서 바로 호출해 인게임 공지창으로 쓰세요.
+                      </Text>
+
+                      <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 10, gap: 8 }}>
+                        <Text selectable style={{ fontSize: 11.5, color: '#00E5FF', fontFamily: 'monospace' }}>{newsApiUrl}</Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                          <TouchableOpacity
+                            onPress={() => {
+                              if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+                                navigator.clipboard.writeText(newsApiUrl).catch(() => {});
+                              }
+                              setCopiedIngameKey('url');
+                              setTimeout(() => setCopiedIngameKey(null), 1600);
+                            }}
+                            style={{ backgroundColor: copiedIngameKey === 'url' ? '#22C55E' : '#00E5FF', paddingHorizontal: 11, paddingVertical: 6, borderRadius: 6 }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                              {copiedIngameKey === 'url' ? '✅ API URL 복사됨' : '📋 API 주소 복사'}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => Linking.openURL(newsApiUrl)}
+                            style={{ borderWidth: 1, borderColor: '#00E5FF', paddingHorizontal: 11, paddingVertical: 6, borderRadius: 6 }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#00E5FF', fontFamily: 'monospace' }}>↗ JSON 라이브 보기</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        {(['Unity', 'Godot'] as const).map((eng) => (
+                          <TouchableOpacity
+                            key={eng}
+                            onPress={() => setIngameEngine(eng)}
+                            style={{
+                              paddingHorizontal: 11,
+                              paddingVertical: 6,
+                              borderRadius: 6,
+                              borderWidth: 1,
+                              borderColor: ingameEngine === eng ? '#A855F7' : Theme.colors.border,
+                              backgroundColor: ingameEngine === eng ? 'rgba(168, 85, 247, 0.2)' : Theme.colors.surface,
+                            }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: ingameEngine === eng ? '#E9D5FF' : Theme.colors.textLight }}>
+                              {eng === 'Unity' ? 'Unity (C#)' : 'Godot 4 (GDScript)'}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+
+                      <View style={{ backgroundColor: '#090B10', borderWidth: 1, borderColor: '#273244', borderRadius: 8, padding: 11 }}>
+                        <Text selectable style={{ fontSize: 11, color: '#A5F3FC', fontFamily: 'monospace', lineHeight: 16 }}>
+                          {snippet}
+                        </Text>
+                      </View>
+
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+                            navigator.clipboard.writeText(snippet).catch(() => {});
+                          }
+                          setCopiedIngameKey('code');
+                          setTimeout(() => setCopiedIngameKey(null), 1600);
+                        }}
+                        style={{ backgroundColor: copiedIngameKey === 'code' ? '#22C55E' : '#A855F7', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: '#FFF', fontFamily: 'monospace' }}>
+                          {copiedIngameKey === 'code' ? '✅ 연동 스니펫 복사 완료!' : `📋 ${ingameEngine} 인게임 뉴스 연동 코드 복사`}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })() : (
                   <>
                 {/* 🗺️ Wave 9 Feature 4: Public Roadmap & Fan Upvote */}
                 <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: '#00E5FF', borderRadius: 12, padding: 14, gap: 10 }}>

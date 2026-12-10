@@ -19,6 +19,9 @@ import { SfxForgeModal } from '../components/SfxForgeModal';
 import { ShaderVfxLabModal } from '../components/ShaderVfxLabModal';
 import { TeamBoardV2Modal } from '../components/TeamBoardV2Modal';
 import { PwaInstallBanner } from '../components/PwaInstallBanner';
+import { SteamCapsuleSimulatorModal } from '../components/SteamCapsuleSimulatorModal';
+import { BalanceEconomyLabModal } from '../components/BalanceEconomyLabModal';
+import { LocalizationBuilderModal } from '../components/LocalizationBuilderModal';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -62,6 +65,10 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [sfxForgeOpen, setSfxForgeOpen] = useState<boolean>(false);
   const [shaderLabOpen, setShaderLabOpen] = useState<boolean>(false);
   const [teamBoardV2Open, setTeamBoardV2Open] = useState<boolean>(false);
+  const [launcherMenu, setLauncherMenu] = useState<'studio' | 'growth' | null>(null);
+  const [capsuleSimOpen, setCapsuleSimOpen] = useState<boolean>(false);
+  const [balanceLabOpen, setBalanceLabOpen] = useState<boolean>(false);
+  const [i18nBuilderOpen, setI18nBuilderOpen] = useState<boolean>(false);
   const [weeklyRankMap, setWeeklyRankMap] = useState<Record<string, number>>({});
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => ApiClient.getBookmarks('devlog'));
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -1546,78 +1553,29 @@ public class EnemyFollowOptimized : MonoBehaviour
               <TouchableOpacity accessibilityRole="button" onPress={onPostClick} style={styles.playAction}>
                 <Text style={styles.playActionText}>+ 개발일지 쓰기</Text>
               </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" onPress={handleOpenTeamBoard} style={styles.quietAction}>
-                <Text style={styles.quietActionText}>👥 팀원 모집 보기</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => setLauncherMenu((prev) => (prev === 'studio' ? null : 'studio'))}
+                style={[
+                  styles.quietAction,
+                  launcherMenu === 'studio' && { backgroundColor: Theme.isDark ? 'rgba(0, 229, 255, 0.16)' : '#ECFEFF', borderColor: '#00E5FF' },
+                ]}
+              >
+                <Text style={[styles.quietActionText, launcherMenu === 'studio' && { color: '#00E5FF', fontWeight: '900' }]}>
+                  🎨 창작 스튜디오 {launcherMenu === 'studio' ? '▲' : '▼'}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
-                onPress={() => setSteamGrowthOpen(true)}
-                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(0, 229, 255, 0.12)' : '#1B2838', borderColor: '#00E5FF' }]}
+                onPress={() => setLauncherMenu((prev) => (prev === 'growth' ? null : 'growth'))}
+                style={[
+                  styles.quietAction,
+                  launcherMenu === 'growth' && { backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.18)' : '#F5F3FF', borderColor: '#A855F7' },
+                ]}
               >
-                <Text style={[styles.quietActionText, { color: '#00E5FF' }]}>📈 스팀 상점 진단</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={() => setBetaHubOpen(true)}
-                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(245, 158, 11, 0.14)' : '#FEF3C7', borderColor: '#F59E0B' }]}
-              >
-                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#FCD34D' : '#92400E' }]}>🔑 베타 키 테스트</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={() => setLaunchHubOpen(true)}
-                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(34, 197, 94, 0.14)' : '#ECFDF5', borderColor: '#22C55E' }]}
-              >
-                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#4ADE80' : '#047857' }]}>💼 수익·프레스킷·행사</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={() => {
-                  setSelectedProjectTitle(null);
-                  setProjectHubOpen(true);
-                }}
-                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.15)' : '#F5F3FF', borderColor: '#A855F7' }]}
-              >
-                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#D8B4FE' : '#6D28D9' }]}>🎮 프로젝트 허브</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={() => setCrossPromoOpen(true)}
-                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(255, 107, 44, 0.14)' : '#FFF7ED', borderColor: '#FF6B2C' }]}
-              >
-                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#FB923C' : '#C2410C' }]}>📣 품앗이·키배포</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={() => setWeeklyAwardsOpen(true)}
-                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7', borderColor: '#F59E0B' }]}
-              >
-                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#FBBF24' : '#92400E' }]}>🏆 주간 랭킹</Text>
-              </TouchableOpacity>
-              {Platform.OS === 'web' && (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  onPress={() => setSfxForgeOpen(true)}
-                  style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(0, 229, 255, 0.14)' : '#ECFEFF', borderColor: '#00E5FF' }]}
-                >
-                  <Text style={[styles.quietActionText, { color: Theme.isDark ? '#00E5FF' : '#0E7490' }]}>🎹 SFX 합성기</Text>
-                </TouchableOpacity>
-              )}
-              {Platform.OS === 'web' && (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  onPress={() => setShaderLabOpen(true)}
-                  style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.15)' : '#F5F3FF', borderColor: '#A855F7' }]}
-                >
-                  <Text style={[styles.quietActionText, { color: Theme.isDark ? '#D8B4FE' : '#6D28D9' }]}>✨ 셰이더 랩</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={() => setTeamBoardV2Open(true)}
-                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(34, 197, 94, 0.15)' : '#ECFDF5', borderColor: '#22C55E' }]}
-              >
-                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#4ADE80' : '#047857' }]}>🤝 팀 빌딩 2.0</Text>
+                <Text style={[styles.quietActionText, launcherMenu === 'growth' && { color: '#C084FC', fontWeight: '900' }]}>
+                  🚀 성장 · 허브 {launcherMenu === 'growth' ? '▲' : '▼'}
+                </Text>
               </TouchableOpacity>
               {Platform.OS === 'web' && (
                 <TouchableOpacity
@@ -1630,6 +1588,134 @@ public class EnemyFollowOptimized : MonoBehaviour
               )}
             </View>
           </View>
+
+          {launcherMenu === 'studio' && (
+            <View
+              style={{
+                backgroundColor: Theme.colors.surface,
+                borderWidth: 1,
+                borderColor: '#00E5FF',
+                borderRadius: 10,
+                padding: 10,
+                marginBottom: 10,
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              {Platform.OS === 'web' && (
+                <>
+                  <TouchableOpacity
+                    onPress={() => { setLauncherMenu(null); setPixelStudioOpen(true); }}
+                    style={[styles.quietAction, { borderColor: '#6366F1' }]}
+                  >
+                    <Text style={styles.quietActionText}>🎨 도트 공방</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => { setLauncherMenu(null); setSfxForgeOpen(true); }}
+                    style={[styles.quietAction, { borderColor: '#00E5FF' }]}
+                  >
+                    <Text style={[styles.quietActionText, { color: '#00E5FF' }]}>🎹 SFX 합성기</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => { setLauncherMenu(null); setShaderLabOpen(true); }}
+                    style={[styles.quietAction, { borderColor: '#A855F7' }]}
+                  >
+                    <Text style={[styles.quietActionText, { color: '#C084FC' }]}>✨ 셰이더 랩</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => { setLauncherMenu(null); setBgmStudioOpen(true); }}
+                    style={[styles.quietAction, { borderColor: '#EC4899' }]}
+                  >
+                    <Text style={styles.quietActionText}>🎵 BGM 스튜디오</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setBalanceLabOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#F59E0B' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#FBBF24' }]}>⚖️ 밸런스·드랍률 랩</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setI18nBuilderOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#22C55E' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#4ADE80' }]}>🌐 다국어 i18n 빌더</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {launcherMenu === 'growth' && (
+            <View
+              style={{
+                backgroundColor: Theme.colors.surface,
+                borderWidth: 1,
+                borderColor: '#A855F7',
+                borderRadius: 10,
+                padding: 10,
+                marginBottom: 10,
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setSelectedProjectTitle(null); setProjectHubOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#A855F7' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#C084FC' }]}>🎮 프로젝트 허브</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setTeamBoardV2Open(true); }}
+                style={[styles.quietAction, { borderColor: '#22C55E' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#4ADE80' }]}>🤝 팀 빌딩 2.0</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); handleOpenTeamBoard(); }}
+                style={styles.quietAction}
+              >
+                <Text style={styles.quietActionText}>👥 팀원 모집(기본)</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setCrossPromoOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#FF6B2C' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#FB923C' }]}>📣 품앗이·키배포</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setWeeklyAwardsOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#F59E0B' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#FBBF24' }]}>🏆 주간 랭킹</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setCapsuleSimOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#66C0F4' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#66C0F4' }]}>🖼️ 스팀 캡슐 검사기</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setSteamGrowthOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#00E5FF' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#00E5FF' }]}>📈 스팀 상점 진단</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setBetaHubOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#F59E0B' }]}
+              >
+                <Text style={styles.quietActionText}>🔑 베타 키 테스트</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setLaunchHubOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#22C55E' }]}
+              >
+                <Text style={styles.quietActionText}>💼 수익·프레스킷·행사</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           <View style={[styles.jamFeature, { borderColor: Theme.isDark ? 'rgba(255, 107, 44, 0.45)' : Theme.colors.border }]}>
             <View style={{ flexGrow: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -7046,6 +7132,19 @@ public class EnemyFollowOptimized : MonoBehaviour
         onAuthClick={onAuthClick}
         onAuthorClick={handleOpenAuthorModal}
       />
+      <SteamCapsuleSimulatorModal
+        visible={capsuleSimOpen}
+        onClose={() => setCapsuleSimOpen(false)}
+        rivalGames={steamUpcoming}
+      />
+      <BalanceEconomyLabModal
+        visible={balanceLabOpen}
+        onClose={() => setBalanceLabOpen(false)}
+      />
+      <LocalizationBuilderModal
+        visible={i18nBuilderOpen}
+        onClose={() => setI18nBuilderOpen(false)}
+      />
       <CommandPaletteModal
         visible={cmdPaletteOpen}
         onClose={() => setCmdPaletteOpen(false)}
@@ -7062,6 +7161,9 @@ public class EnemyFollowOptimized : MonoBehaviour
         onOpenSfxForge={() => setSfxForgeOpen(true)}
         onOpenShaderLab={() => setShaderLabOpen(true)}
         onOpenTeamBoardV2={() => setTeamBoardV2Open(true)}
+        onOpenCapsuleSim={() => setCapsuleSimOpen(true)}
+        onOpenBalanceLab={() => setBalanceLabOpen(true)}
+        onOpenI18nBuilder={() => setI18nBuilderOpen(true)}
         onOpenSteamGrowth={() => setSteamGrowthOpen(true)}
         onToggleTheme={handleToggleTheme}
       />

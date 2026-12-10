@@ -4197,6 +4197,64 @@ app.post('/api/projects/:title/releases', authenticateToken, (req: any, res: any
   res.status(201).json(releases);
 });
 
+// Wave 11 Feature 3: Public In-Game Patch Notes & News Feed JSON API (Unity/Godot ready)
+app.get('/api/public/projects/:title/news.json', (req, res) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  if (!title) return res.status(400).json({ error: 'Project title required' });
+
+  const devlogs = db.prepare(`
+    SELECT d.id, d.title, d.content, d.image_url, d.progress_pct, d.post_category, d.steam_app_id, d.demo_url, d.created_at, u.username as author
+    FROM devlogs d
+    JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ?
+    ORDER BY d.id DESC
+    LIMIT 10
+  `).all(title) as any[];
+
+  if (devlogs.length === 0) return res.status(404).json({ error: 'Project not found' });
+
+  const first = devlogs[0];
+  const privacy = getProjectPrivacy(title, first.author);
+  const suppliedCode = String(req.query?.code || '').trim();
+  if (privacy.is_private && (!privacy.access_code || suppliedCode !== privacy.access_code)) {
+    return res.status(403).json({ error: 'Private project — valid access code required' });
+  }
+
+  const releases = db.prepare(
+    'SELECT id, version, channel, changelog, build_url, created_at FROM project_releases WHERE project_title = ? ORDER BY id DESC LIMIT 10'
+  ).all(title).map((r: any) => ({ ...r, id: String(r.id) }));
+
+  const roadmapTop = db.prepare(
+    'SELECT id, title, status, votes FROM project_roadmap WHERE project_title = ? ORDER BY votes DESC LIMIT 5'
+  ).all(title).map((r: any) => ({ ...r, id: String(r.id) }));
+
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cache-Control', 'public, max-age=60');
+  res.json({
+    schema: 'devground.ingame-news.v1',
+    generated_at: new Date().toISOString(),
+    project: {
+      title,
+      author: first.author,
+      progress_pct: Math.max(...devlogs.map((d) => Number(d.progress_pct || 0))),
+      steam_app_id: devlogs.find((d) => d.steam_app_id)?.steam_app_id || null,
+      demo_url: devlogs.find((d) => d.demo_url)?.demo_url || null,
+      hub_url: `https://gamedev-platform-expo-client.vercel.app/?project=${encodeURIComponent(title)}`,
+    },
+    latest_release: releases[0] || null,
+    releases,
+    roadmap_top: roadmapTop,
+    devlogs: devlogs.map((d) => ({
+      id: String(d.id),
+      title: d.title,
+      category: d.post_category || '개발일지',
+      summary: String(d.content || '').replace(/```[\s\S]*?```/g, '').trim().slice(0, 180),
+      url: `https://gamedev-platform-expo-client.vercel.app/?devlog=${d.id}`,
+      created_at: d.created_at,
+    })),
+  });
+});
+
 app.get('/api/projects/:title/analytics', authenticateToken, (req: any, res: any) => {
   const title = decodeURIComponent(String(req.params.title || '')).trim();
   if (!title) return res.status(400).json({ error: 'Project title required' });
