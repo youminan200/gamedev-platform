@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Modal, Image, Linking, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Modal, Image, Linking, ScrollView, Platform, useWindowDimensions } from 'react-native';
 import { Theme } from '../theme';
 import { ApiClient } from '../api/ApiClient';
 import { NeumorphView } from '../components/NeumorphView';
@@ -37,6 +37,12 @@ const SpriteSliceCanvas: React.FC<{
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const cw = Math.max(180, Math.round(canvas.clientWidth || 240));
+    const ch = Math.max(180, Math.round(canvas.clientHeight || 220));
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
     const w = canvas.width;
     const h = canvas.height;
     ctx.fillStyle = bgColor;
@@ -69,9 +75,7 @@ const SpriteSliceCanvas: React.FC<{
 
   return React.createElement('canvas', {
     ref: canvasRef,
-    width: 420,
-    height: 150,
-    style: { width: '100%', height: 150, display: 'block', backgroundColor: bgColor },
+    style: { width: '100%', height: '100%', display: 'block', backgroundColor: bgColor },
   });
 };
 
@@ -86,6 +90,9 @@ const LIKED_CATEGORY = '❤️ 좋아요한 에셋';
 const CATEGORIES = ['All', '⭐ 찜한 에셋', LIKED_CATEGORY, '2D', '3D', 'Audio', 'UI', 'Code'];
 
 export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, onOpenAssetHandled }) => {
+  const { width: winWidth } = useWindowDimensions();
+  const numColumns = winWidth >= 1380 ? 4 : winWidth >= 960 ? 3 : winWidth >= 640 ? 2 : 1;
+
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -429,17 +436,29 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
     const isOwner = currentUsername && item.author === currentUsername;
 
     return (
-      <TouchableOpacity activeOpacity={0.9} style={styles.cardWrapper} onPress={() => openDetail(item)}>
-        <NeumorphView radius={12} style={styles.card}>
-          {item.image_url ? (() => {
+      <TouchableOpacity
+        activeOpacity={0.9}
+        style={[
+          styles.cardWrapper,
+          numColumns > 1
+            ? { flex: 1, paddingHorizontal: 0, maxWidth: `${100 / numColumns}%` as any }
+            : { paddingHorizontal: 16 },
+        ]}
+        onPress={() => openDetail(item)}
+      >
+        <NeumorphView radius={6} style={styles.card}>
+          {/* Top Square 4-Cornered Visual Stage */}
+          {item.category === '3D' ? (
+            <Asset3DViewer title={item.title} fileUrl={item.file_url} square />
+          ) : item.image_url ? (() => {
             const bgChoice = spriteBgMap[item.id] || 'grid';
             const stageBg = bgChoice === 'light' ? '#E2E8F0' : bgChoice === 'dark' ? '#070B12' : '#111827';
             const gridChoice: SpriteGridMode = spriteGridMap[item.id] || '1x1';
             const useFrameSlicer = Platform.OS === 'web' && item.category === '2D' && gridChoice !== '1x1';
             return (
-              <View style={{ position: 'relative' }}>
-                {useFrameSlicer ? (
-                  <View style={[styles.assetBannerImage, { backgroundColor: stageBg, overflow: 'hidden', padding: 0 }]}>
+              <View style={{ position: 'relative', marginBottom: 10 }}>
+                <View style={[styles.squareStage, { backgroundColor: stageBg }]}>
+                  {useFrameSlicer ? (
                     <SpriteSliceCanvas
                       imageUrl={item.image_url}
                       grid={gridChoice}
@@ -448,72 +467,67 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                       onionSkin={Boolean(onionSkinMap[item.id])}
                       bgColor={stageBg}
                     />
-                  </View>
-                ) : (
-                  <Image
-                    source={{ uri: item.image_url }}
-                    style={[
-                      styles.assetBannerImage,
-                      { backgroundColor: stageBg },
-                      animPlayingMap[item.id] && {
-                        transform: [
-                          {
-                            translateY:
-                              (animMotionMap[item.id] || 'IDLE') === 'IDLE'
-                                ? (animTick % 2 === 0 ? -3 : 2)
-                                : (animMotionMap[item.id] || 'IDLE') === 'RUN'
-                                ? (animTick % 2 === 0 ? -6 : 0)
-                                : 0,
-                          },
-                          {
-                            translateX:
-                              (animMotionMap[item.id] || 'IDLE') === 'ATTACK'
-                                ? (animTick === 1 ? 10 : animTick === 2 ? -5 : 0)
-                                : (animMotionMap[item.id] || 'IDLE') === 'RUN'
-                                ? (animTick % 2 === 0 ? 4 : -4)
-                                : 0,
-                          },
-                          {
-                            scaleX: (animMotionMap[item.id] || 'IDLE') === 'ATTACK' && animTick === 1 ? 1.08 : 1,
-                          },
-                        ],
-                      },
-                    ]}
-                    resizeMode={item.image_url.startsWith('data:image/') ? 'contain' : 'cover'}
-                  />
-                )}
-                {/* Onion Skin Ghost Frame Overlay */}
-                {!useFrameSlicer && animPlayingMap[item.id] && onionSkinMap[item.id] && (
-                  <Image
-                    source={{ uri: item.image_url }}
-                    style={[
-                      styles.assetBannerImage,
-                      {
+                  ) : (
+                    <Image
+                      source={{ uri: item.image_url }}
+                      style={[
+                        { width: '100%', height: '100%' },
+                        animPlayingMap[item.id] && {
+                          transform: [
+                            {
+                              translateY:
+                                (animMotionMap[item.id] || 'IDLE') === 'IDLE'
+                                  ? (animTick % 2 === 0 ? -3 : 2)
+                                  : (animMotionMap[item.id] || 'IDLE') === 'RUN'
+                                  ? (animTick % 2 === 0 ? -6 : 0)
+                                  : 0,
+                            },
+                            {
+                              translateX:
+                                (animMotionMap[item.id] || 'IDLE') === 'ATTACK'
+                                  ? (animTick === 1 ? 10 : animTick === 2 ? -5 : 0)
+                                  : (animMotionMap[item.id] || 'IDLE') === 'RUN'
+                                  ? (animTick % 2 === 0 ? 4 : -4)
+                                  : 0,
+                            },
+                            {
+                              scaleX: (animMotionMap[item.id] || 'IDLE') === 'ATTACK' && animTick === 1 ? 1.08 : 1,
+                            },
+                          ],
+                        },
+                      ]}
+                      resizeMode={item.image_url.startsWith('data:image/') ? 'contain' : 'cover'}
+                    />
+                  )}
+                  {!useFrameSlicer && animPlayingMap[item.id] && onionSkinMap[item.id] && (
+                    <Image
+                      source={{ uri: item.image_url }}
+                      style={{
                         position: 'absolute',
                         top: 0,
                         left: 0,
                         right: 0,
-                        backgroundColor: 'transparent',
+                        bottom: 0,
                         opacity: 0.32,
-                        transform: [{ translateX: -12 }, { translateY: -4 }],
-                      },
-                    ]}
-                    resizeMode={item.image_url.startsWith('data:image/') ? 'contain' : 'cover'}
-                  />
-                )}
+                        transform: [{ translateX: -10 }, { translateY: -4 }],
+                      }}
+                      resizeMode={item.image_url.startsWith('data:image/') ? 'contain' : 'cover'}
+                    />
+                  )}
+                </View>
                 {item.category === '2D' && (
-                  <View style={{ backgroundColor: '#0B0F16', borderBottomWidth: 1, borderBottomColor: Theme.colors.border, paddingHorizontal: 10, paddingVertical: 8, gap: 6 }}>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  <View style={{ backgroundColor: '#0B0F16', borderWidth: 1, borderTopWidth: 0, borderColor: Theme.colors.border, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, paddingHorizontal: 8, paddingVertical: 6, gap: 5 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
                         <TouchableOpacity
                           onPress={(e: any) => {
                             e?.stopPropagation?.();
                             setAnimPlayingMap((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
                           }}
-                          style={{ backgroundColor: animPlayingMap[item.id] ? '#22C55E' : '#1E2634', paddingHorizontal: 8, paddingVertical: 3.5, borderRadius: 6 }}
+                          style={{ backgroundColor: animPlayingMap[item.id] ? '#22C55E' : '#1E2634', paddingHorizontal: 6, paddingVertical: 2.5, borderRadius: 4 }}
                         >
-                          <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#FFF', fontFamily: 'monospace' }}>
-                            {animPlayingMap[item.id] ? `⏸ FRAME ${animTick + 1}/4` : '▶ 스프라이트 모션 재생'}
+                          <Text style={{ fontSize: 10, fontWeight: '900', color: '#FFF', fontFamily: 'monospace' }}>
+                            {animPlayingMap[item.id] ? `⏸ ${animTick + 1}/4` : '▶ PLAY'}
                           </Text>
                         </TouchableOpacity>
                         {(['IDLE', 'RUN', 'ATTACK'] as const).map((m) => {
@@ -526,14 +540,14 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                                 setAnimMotionMap((prev) => ({ ...prev, [item.id]: m }));
                                 setAnimPlayingMap((prev) => ({ ...prev, [item.id]: true }));
                               }}
-                              style={{ backgroundColor: activeM ? '#FF6B2C' : '#1E2634', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
+                              style={{ backgroundColor: activeM ? '#FF6B2C' : '#1E2634', paddingHorizontal: 5, paddingVertical: 2.5, borderRadius: 4 }}
                             >
-                              <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#FFF', fontFamily: 'monospace' }}>{m}</Text>
+                              <Text style={{ fontSize: 9, fontWeight: '800', color: '#FFF', fontFamily: 'monospace' }}>{m}</Text>
                             </TouchableOpacity>
                           );
                         })}
                       </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         {Platform.OS === 'web' && (
                           <TouchableOpacity
                             onPress={(e: any) => {
@@ -542,10 +556,10 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                               setSpriteGridMap((prev) => ({ ...prev, [item.id]: nextGrid }));
                               if (nextGrid !== '1x1') setAnimPlayingMap((prev) => ({ ...prev, [item.id]: true }));
                             }}
-                            style={{ backgroundColor: gridChoice !== '1x1' ? '#00E5FF' : '#1E2634', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
+                            style={{ backgroundColor: gridChoice !== '1x1' ? '#00E5FF' : '#1E2634', paddingHorizontal: 5, paddingVertical: 2.5, borderRadius: 4 }}
                           >
-                            <Text style={{ fontSize: 9.5, fontWeight: '900', color: gridChoice !== '1x1' ? '#0B0F16' : '#00E5FF', fontFamily: 'monospace' }}>
-                              GRID:{gridChoice}
+                            <Text style={{ fontSize: 9, fontWeight: '900', color: gridChoice !== '1x1' ? '#0B0F16' : '#00E5FF', fontFamily: 'monospace' }}>
+                              {gridChoice}
                             </Text>
                           </TouchableOpacity>
                         )}
@@ -555,9 +569,9 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                             setOnionSkinMap((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
                             setAnimPlayingMap((prev) => ({ ...prev, [item.id]: true }));
                           }}
-                          style={{ backgroundColor: onionSkinMap[item.id] ? '#A855F7' : '#1E2634', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
+                          style={{ backgroundColor: onionSkinMap[item.id] ? '#A855F7' : '#1E2634', paddingHorizontal: 5, paddingVertical: 2.5, borderRadius: 4 }}
                         >
-                          <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#FFF' }}>🧅 어니언스킨</Text>
+                          <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#FFF' }}>🧅</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={(e: any) => {
@@ -565,17 +579,15 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                             const nextBg = bgChoice === 'grid' ? 'dark' : bgChoice === 'dark' ? 'light' : 'grid';
                             setSpriteBgMap((prev) => ({ ...prev, [item.id]: nextBg }));
                           }}
-                          style={{ backgroundColor: '#1E2634', borderWidth: 1, borderColor: '#273244', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
+                          style={{ backgroundColor: '#1E2634', paddingHorizontal: 5, paddingVertical: 2.5, borderRadius: 4 }}
                         >
-                          <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#CBD5E1', fontFamily: 'monospace' }}>
-                            BG:{bgChoice.toUpperCase()}
+                          <Text style={{ fontSize: 9, fontWeight: '800', color: '#CBD5E1', fontFamily: 'monospace' }}>
+                            {bgChoice.toUpperCase()}
                           </Text>
                         </TouchableOpacity>
                       </View>
                     </View>
-                    {/* Real-Time FPS Slider (4-24 FPS) */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#94A3B8', fontFamily: 'monospace' }}>SPEED</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       {Platform.OS === 'web' ? (
                         React.createElement('input', {
                           type: 'range',
@@ -587,19 +599,10 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                             e?.stopPropagation?.();
                             setAnimFps(Number(e.target.value) || 8);
                           },
-                          style: { flex: 1, accentColor: '#FF6B2C', cursor: 'pointer', height: 6 },
+                          style: { flex: 1, accentColor: '#FF6B2C', cursor: 'pointer', height: 5 },
                         })
-                      ) : (
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                          <TouchableOpacity onPress={() => setAnimFps((f) => Math.max(4, f - 2))} style={{ backgroundColor: '#1E2634', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 }}>
-                            <Text style={{ color: '#FFF', fontWeight: '900' }}>-</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity onPress={() => setAnimFps((f) => Math.min(24, f + 2))} style={{ backgroundColor: '#1E2634', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 }}>
-                            <Text style={{ color: '#FFF', fontWeight: '900' }}>+</Text>
-                          </TouchableOpacity>
-                        </View>
-                      )}
-                      <Text style={{ fontSize: 10, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace', minWidth: 44, textAlign: 'right' }}>
+                      ) : null}
+                      <Text style={{ fontSize: 9.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
                         {animFps} FPS
                       </Text>
                     </View>
@@ -609,44 +612,46 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
             );
           })() : null}
 
-          {item.category === '3D' && (
-            <Asset3DViewer title={item.title} fileUrl={item.file_url} />
-          )}
-
           <View style={styles.cardHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={styles.categoryBadge}>
                 <Text style={styles.categoryBadgeText}>[{item.category}]</Text>
               </View>
-              <Text style={styles.ratingText}>★ {item.avg_rating || '5.0'} ({item.feedback_count || 0})</Text>
+              <Text style={styles.ratingText}>★ {item.avg_rating || '5.0'}</Text>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <TouchableOpacity
-                style={[styles.bookmarkPill, isBookmarked && { backgroundColor: '#FFD166' }]}
-                onPress={() => handleToggleBookmark(item.id)}
+                style={[styles.bookmarkPill, isBookmarked && { backgroundColor: '#F59E0B', borderColor: '#F59E0B' }]}
+                onPress={(e: any) => {
+                  e?.stopPropagation?.();
+                  handleToggleBookmark(item.id);
+                }}
               >
-                <Text style={[styles.bookmarkPillText, isBookmarked && { color: '#11131C' }]}>
-                  {isBookmarked ? '[★ SAVED]' : '[☆ SAVE]'}
+                <Text style={[styles.bookmarkPillText, isBookmarked && { color: '#0B0F16' }]}>
+                  {isBookmarked ? '★ SAVED' : '☆ SAVE'}
                 </Text>
               </TouchableOpacity>
               {isOwner && (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#3F1D24', borderWidth: 1, borderColor: '#FF4D6D', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4 }}
-                  onPress={() => handleDeleteAsset(item.id)}
+                  style={{ backgroundColor: '#3F1D24', borderWidth: 1, borderColor: '#F43F5E', paddingHorizontal: 6, paddingVertical: 2.5, borderRadius: 4 }}
+                  onPress={(e: any) => {
+                    e?.stopPropagation?.();
+                    handleDeleteAsset(item.id);
+                  }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FF4D6D', fontFamily: 'monospace' }}>[DEL]</Text>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#F43F5E', fontFamily: 'monospace' }}>DEL</Text>
                 </TouchableOpacity>
               )}
             </View>
           </View>
 
-          <Text style={styles.assetTitle}>{item.title}</Text>
-          <Text style={styles.assetDesc}>{item.description || 'No description provided.'}</Text>
+          <Text numberOfLines={2} style={styles.assetTitle}>{item.title}</Text>
+          <Text numberOfLines={2} style={styles.assetDesc}>{item.description || 'No description provided.'}</Text>
 
           {(item.category === 'Code' || Boolean((item as any).code_snippet)) && (
-            <View style={{ backgroundColor: '#0B0F16', borderWidth: 1, borderColor: '#273244', borderRadius: 10, padding: 12, marginBottom: 12 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <Text style={{ color: '#00E5FF', fontSize: 11, fontWeight: '900', fontFamily: 'monospace' }}>// C# &amp; SHADER SNIPPET</Text>
+            <View style={{ backgroundColor: '#0B0F16', borderWidth: 1, borderColor: '#273244', borderRadius: 4, padding: 9, marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <Text style={{ color: '#00E5FF', fontSize: 10, fontWeight: '900', fontFamily: 'monospace' }}>// C# / SHADER</Text>
                 <TouchableOpacity
                   onPress={(e: any) => {
                     e?.stopPropagation?.();
@@ -655,56 +660,67 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                     setCopiedSnippetId(item.id);
                     setTimeout(() => setCopiedSnippetId(null), 2000);
                   }}
-                  style={{ backgroundColor: copiedSnippetId === item.id ? '#22C55E' : '#1E2634', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 }}
+                  style={{ backgroundColor: copiedSnippetId === item.id ? '#22C55E' : '#1E2634', paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 4 }}
                 >
-                  <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800', fontFamily: 'monospace' }}>
-                    {copiedSnippetId === item.id ? '[COPIED!]' : '[COPY_CODE]'}
+                  <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '800', fontFamily: 'monospace' }}>
+                    {copiedSnippetId === item.id ? 'COPIED!' : 'COPY'}
                   </Text>
                 </TouchableOpacity>
               </View>
-              <Text numberOfLines={6} style={{ color: '#E2E8F0', fontSize: 11.5, fontFamily: 'monospace', lineHeight: 17 }}>
-                {(item as any).code_snippet || 'using UnityEngine;\n// 클릭하여 전체 스크립트 및 다운로드 링크를 확인하세요.'}
+              <Text numberOfLines={4} style={{ color: '#E2E8F0', fontSize: 10.5, fontFamily: 'monospace', lineHeight: 15 }}>
+                {(item as any).code_snippet || 'using UnityEngine;\n// 클릭하여 전체 스크립트를 확인하세요.'}
               </Text>
             </View>
           )}
+
           {item.category === 'Audio' && (
-            <TouchableOpacity
-              onPress={(e: any) => {
-                e?.stopPropagation?.();
-                playAudioPreview(item);
-              }}
-              style={{ backgroundColor: Theme.colors.pillBg, borderWidth: 1.5, borderColor: '#00E5FF', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, marginBottom: 12, alignItems: 'center' }}
-            >
-              <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
-                {playingAudioId === item.id ? '🔊 PLAYING_SFX...' : '▶ PREVIEW_8BIT_SFX (미리듣기)'}
-              </Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+              <TouchableOpacity
+                onPress={(e: any) => {
+                  e?.stopPropagation?.();
+                  playAudioPreview(item);
+                }}
+                style={{ flex: 1, backgroundColor: Theme.colors.insetBg, borderWidth: 1, borderColor: '#00E5FF', paddingVertical: 7, paddingHorizontal: 8, borderRadius: 4, alignItems: 'center' }}
+              >
+                <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+                  {playingAudioId === item.id ? '🔊 PLAYING...' : '▶ 8BIT 미리듣기'}
+                </Text>
+              </TouchableOpacity>
+              {Platform.OS === 'web' && (
+                <TouchableOpacity
+                  onPress={(e: any) => {
+                    e?.stopPropagation?.();
+                    setNewTitle(item.title.startsWith('[리믹스]') ? item.title : `[리믹스] ${item.title}`);
+                    setNewCategory('Audio');
+                    setNewDescription(`원작자 @${item.author}님의 [${item.title}] 8비트 사운드를 변주/리믹스한 파생 오디오 에셋입니다.`);
+                    setNewFileUrl(item.file_url || 'https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg');
+                    setModalVisible(true);
+                  }}
+                  style={{ backgroundColor: 'rgba(168, 85, 247, 0.16)', borderWidth: 1, borderColor: '#A855F7', paddingVertical: 7, paddingHorizontal: 9, borderRadius: 4, alignItems: 'center' }}
+                >
+                  <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#D8B4FE', fontFamily: 'monospace' }}>🎵 리믹스</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )}
-          {/* 🔀 Feature 2: 1-Click Asset Remix Genealogy Tree (리믹스 계보 트리) */}
+
+          {/* Compact 4-cornered Remix Genealogy Pill */}
           <View
             style={{
               backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.12)' : 'rgba(139, 92, 246, 0.08)',
               borderWidth: 1,
-              borderColor: 'rgba(168, 85, 247, 0.42)',
-              borderRadius: 10,
-              padding: 10,
-              marginBottom: 10,
+              borderColor: 'rgba(168, 85, 247, 0.38)',
+              borderRadius: 4,
+              paddingHorizontal: 8,
+              paddingVertical: 6,
+              marginBottom: 8,
             }}
           >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <Text style={{ fontSize: 10.5, fontWeight: '900', color: Theme.isDark ? '#D8B4FE' : '#7E22CE', fontFamily: 'monospace' }}>
-                🔀 리믹스 계보 트리 (REMIX GENEALOGY)
-              </Text>
-              <Text style={{ fontSize: 10, fontWeight: '700', color: Theme.colors.textLight }}>
-                파생 리믹스 {Math.max(2, ((item.downloads ?? 1) % 6) + 2)}건
-              </Text>
-            </View>
-            <Text style={{ fontSize: 11, color: Theme.colors.text, lineHeight: 16 }}>
-              {item.title.includes('[리믹스]') || item.description?.includes('원작자')
-                ? `👑 원작 @pixel_master ➔ ↳ @${item.author} 파생 리믹스 (원작 크레딧 자동 연결)`
-                : `👑 [ORIGINAL] @${item.author} ➔ ↳ 파생 리믹스 포크 허용 (CC-BY 자동 크레딧)`}
+            <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '800', color: Theme.isDark ? '#D8B4FE' : '#7E22CE', fontFamily: 'monospace' }}>
+              🔀 리믹스 {Math.max(2, ((item.downloads ?? 1) % 6) + 2)}건 · {item.title.includes('[리믹스]') ? `@${item.author} 파생` : 'CC-BY 포크 허용'}
             </Text>
           </View>
+
           {item.category === '2D' && item.image_url && Platform.OS === 'web' && (
             <TouchableOpacity
               onPress={(e: any) => {
@@ -715,50 +731,30 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                 setPixelModalVisible(true);
               }}
               style={{
-                backgroundColor: '#1E1B4B',
-                borderWidth: 1.5,
-                borderColor: '#FFD166',
-                paddingVertical: 7,
-                paddingHorizontal: 12,
+                backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                borderWidth: 1,
+                borderColor: '#F59E0B',
+                paddingVertical: 6,
+                paddingHorizontal: 8,
                 borderRadius: 4,
-                marginBottom: 10,
+                marginBottom: 8,
                 alignItems: 'center',
               }}
             >
-              <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#FFD166', fontFamily: 'monospace' }}>
-                🎨 1클릭 도트 리믹스(포크) & 계보 등록
+              <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: '900', color: '#FBBF24', fontFamily: 'monospace' }}>
+                🎨 도트 리믹스(포크)
               </Text>
             </TouchableOpacity>
           )}
-          {item.category === 'Audio' && Platform.OS === 'web' && (
+
+          <View style={[styles.cardFooter, { marginTop: 'auto' }]}>
+            <Text numberOfLines={1} style={styles.authorText}>@{item.author} • DL {item.downloads ?? 0}</Text>
             <TouchableOpacity
               onPress={(e: any) => {
                 e?.stopPropagation?.();
-                setNewTitle(item.title.startsWith('[리믹스]') ? item.title : `[리믹스] ${item.title}`);
-                setNewCategory('Audio');
-                setNewDescription(`원작자 @${item.author}님의 [${item.title}] 8비트 사운드를 변주/리믹스한 파생 오디오 에셋입니다.`);
-                setNewFileUrl(item.file_url || 'https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg');
-                setModalVisible(true);
-              }}
-              style={{
-                backgroundColor: '#1E1B4B',
-                borderWidth: 1.5,
-                borderColor: '#C084FC',
-                paddingVertical: 7,
-                paddingHorizontal: 12,
-                borderRadius: 4,
-                marginBottom: 10,
-                alignItems: 'center',
+                handleQuickLike(item.id);
               }}
             >
-              <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#C084FC', fontFamily: 'monospace' }}>
-                🎵 1클릭 8비트 사운드 리믹스(포크) 등록
-              </Text>
-            </TouchableOpacity>
-          )}
-          <View style={styles.cardFooter}>
-            <Text style={styles.authorText}>@{item.author} • DL {item.downloads ?? 0}</Text>
-            <TouchableOpacity onPress={() => handleQuickLike(item.id)}>
               <Text style={[styles.likesText, item.is_liked && { color: Theme.colors.primary }]}>
                 ♥ {item.likes || 0}
               </Text>
@@ -826,8 +822,11 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
   return (
     <View style={styles.container}>
       <FlatList
+        key={`asset-square-grid-${numColumns}`}
         data={displayedAssets}
         keyExtractor={(item) => item.id}
+        numColumns={numColumns}
+        columnWrapperStyle={numColumns > 1 ? { paddingHorizontal: 14, gap: 14, alignItems: 'stretch' } : undefined}
         ListHeaderComponent={renderListHeader()}
         renderItem={renderAssetCard}
         contentContainerStyle={styles.listContent}
@@ -1138,17 +1137,18 @@ const styles = StyleSheet.create({
   pillText: { fontSize: 11.5, color: Theme.colors.textLight, fontWeight: '800', fontFamily: 'monospace' },
   activePillText: { color: '#FFF', fontWeight: '900' },
   listContent: { paddingBottom: 110 },
-  cardWrapper: { paddingHorizontal: 16, marginBottom: 16 },
-  card: { padding: 14, width: '100%', overflow: 'hidden' },
-  assetBannerImage: { width: '100%', height: 150, borderRadius: 8, marginBottom: 10, backgroundColor: Theme.colors.insetBg },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 },
-  categoryBadge: { backgroundColor: Theme.colors.pillBg, borderWidth: 1, borderColor: Theme.colors.border, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4 },
-  categoryBadgeText: { fontSize: 11, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' },
-  ratingText: { fontSize: 12, fontWeight: '800', color: '#FFD166', fontFamily: 'monospace' },
-  bookmarkPill: { backgroundColor: Theme.colors.pillBg, borderWidth: 1, borderColor: Theme.colors.border, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4 },
-  bookmarkPillText: { fontSize: 10.5, fontWeight: '900', color: Theme.colors.textLight, fontFamily: 'monospace' },
-  assetTitle: { fontSize: 16, fontWeight: '800', color: Theme.colors.text, marginBottom: 6, lineHeight: 22 },
-  assetDesc: { fontSize: 13, color: Theme.colors.textLight, marginBottom: 12, lineHeight: 19 },
+  cardWrapper: { marginBottom: 14 },
+  card: { padding: 12, width: '100%', flex: 1, overflow: 'hidden' },
+  squareStage: { width: '100%', aspectRatio: 1, maxHeight: 225, borderRadius: 4, overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border },
+  assetBannerImage: { width: '100%', height: 180, borderRadius: 4, marginBottom: 10, backgroundColor: Theme.colors.insetBg },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 6 },
+  categoryBadge: { backgroundColor: Theme.colors.pillBg, borderWidth: 1, borderColor: Theme.colors.border, paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 4 },
+  categoryBadgeText: { fontSize: 10.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' },
+  ratingText: { fontSize: 11.5, fontWeight: '800', color: '#FFD166', fontFamily: 'monospace' },
+  bookmarkPill: { backgroundColor: Theme.colors.pillBg, borderWidth: 1, borderColor: Theme.colors.border, paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 4 },
+  bookmarkPillText: { fontSize: 10, fontWeight: '900', color: Theme.colors.textLight, fontFamily: 'monospace' },
+  assetTitle: { fontSize: 14.5, fontWeight: '800', color: Theme.colors.text, marginBottom: 4, lineHeight: 20 },
+  assetDesc: { fontSize: 12, color: Theme.colors.textLight, marginBottom: 8, lineHeight: 17 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1.5, borderTopColor: Theme.colors.border, paddingTop: 8 },
   authorText: { fontSize: 11.5, color: Theme.colors.textLight, fontWeight: '800', fontFamily: 'monospace' },
   likesText: { fontSize: 12, fontWeight: '900', color: Theme.colors.text, fontFamily: 'monospace' },

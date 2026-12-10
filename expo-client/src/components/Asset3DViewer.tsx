@@ -13,6 +13,7 @@ interface MeshData {
 interface Asset3DViewerProps {
   title: string;
   fileUrl?: string;
+  square?: boolean;
 }
 
 const DEFAULT_MESH: MeshData = {
@@ -185,7 +186,7 @@ function parseGlbMesh(buffer: ArrayBuffer, name = 'GLB'): MeshData | null {
   return normalizeMesh(allVertices, allFaces, `${name} · ${allVertices.length}V / ${allFaces.length}T`);
 }
 
-export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) => {
+export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl, square = false }) => {
   const [shader, setShader] = useState<ShaderMode>('CEL');
   const [autoSpin, setAutoSpin] = useState<boolean>(true);
   const [meshSource, setMeshSource] = useState<string>(DEFAULT_MESH.sourceLabel);
@@ -307,6 +308,13 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
         rotRef.current.yaw += 0.014;
       }
 
+      const cw = Math.max(220, Math.round(canvas.clientWidth || (square ? 260 : 420)));
+      const ch = Math.max(170, Math.round(canvas.clientHeight || (square ? 220 : 185)));
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+
       const w = canvas.width;
       const h = canvas.height;
       ctx.fillStyle = '#070B12';
@@ -314,10 +322,10 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
 
       ctx.strokeStyle = shaderRef.current === 'WIRE' ? 'rgba(0, 229, 255, 0.22)' : 'rgba(56, 189, 248, 0.1)';
       ctx.lineWidth = 1;
-      for (let gx = 0; gx < w; gx += 28) {
+      for (let gx = 0; gx < w; gx += 24) {
         ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
       }
-      for (let gy = 0; gy < h; gy += 28) {
+      for (let gy = 0; gy < h; gy += 24) {
         ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
       }
 
@@ -326,16 +334,17 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
       const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
       const activeMesh = meshRef.current;
 
+      const scaleBase = Math.min(w, h) * 0.85;
       const projected = activeMesh.vertices.map(([vx, vy, vz]) => {
         const x1 = vx * cosY - vz * sinY;
         const z1 = vx * sinY + vz * cosY;
         const y2 = vy * cosP - z1 * sinP;
         const z2 = vy * sinP + z1 * cosP;
-        const dist = 4.6;
-        const scale = 165 / Math.max(0.5, dist - z2);
+        const dist = 4.2;
+        const scale = scaleBase / Math.max(0.5, dist - z2);
         return {
           x: w / 2 + x1 * scale,
-          y: h / 2 - y2 * scale + 10,
+          y: h / 2 - y2 * scale + 6,
           z: z2,
         };
       });
@@ -377,12 +386,12 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
       });
 
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#EF4444'; ctx.beginPath(); ctx.moveTo(26, h - 22); ctx.lineTo(50, h - 14); ctx.stroke();
-      ctx.strokeStyle = '#22C55E'; ctx.beginPath(); ctx.moveTo(26, h - 22); ctx.lineTo(26, h - 46); ctx.stroke();
-      ctx.strokeStyle = '#38BDF8'; ctx.beginPath(); ctx.moveTo(26, h - 22); ctx.lineTo(10, h - 14); ctx.stroke();
+      ctx.strokeStyle = '#EF4444'; ctx.beginPath(); ctx.moveTo(22, h - 18); ctx.lineTo(42, h - 11); ctx.stroke();
+      ctx.strokeStyle = '#22C55E'; ctx.beginPath(); ctx.moveTo(22, h - 18); ctx.lineTo(22, h - 38); ctx.stroke();
+      ctx.strokeStyle = '#38BDF8'; ctx.beginPath(); ctx.moveTo(22, h - 18); ctx.lineTo(8, h - 11); ctx.stroke();
       ctx.font = 'bold 11px monospace';
       ctx.fillStyle = '#94A3B8';
-      ctx.fillText('DRAG TO ORBIT · GLB/OBJ REALTIME VIEWPORT', 66, h - 14);
+      ctx.fillText(square ? 'DRAG 3D · ORBIT' : 'DRAG TO ORBIT · GLB/OBJ REALTIME VIEWPORT', 52, h - 12);
 
       rafId = requestAnimationFrame(render);
     };
@@ -394,7 +403,7 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
-  }, []);
+  }, [square]);
 
   return (
     <View
@@ -402,9 +411,9 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
         backgroundColor: '#0B0F16',
         borderWidth: 1,
         borderColor: Theme.colors.border,
-        borderRadius: 10,
+        borderRadius: 6,
         overflow: 'hidden',
-        marginBottom: 10,
+        marginBottom: square ? 8 : 10,
       }}
     >
       <View
@@ -412,24 +421,24 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
-          paddingHorizontal: 10,
-          paddingVertical: 7,
+          paddingHorizontal: 8,
+          paddingVertical: 6,
           borderBottomWidth: 1,
           borderBottomColor: '#273244',
           flexWrap: 'wrap',
-          gap: 6,
+          gap: 4,
         }}
       >
-        <Text style={{ color: '#00E5FF', fontSize: 10.5, fontWeight: '900', fontFamily: 'monospace' }}>
-          🧊 3D_FORGE // {meshSource}
+        <Text numberOfLines={1} style={{ color: '#00E5FF', fontSize: 10, fontWeight: '900', fontFamily: 'monospace' }}>
+          🧊 {meshSource}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
           {Platform.OS === 'web' && (
             <TouchableOpacity
               onPress={handleOpenLocalModel}
-              style={{ backgroundColor: '#1E2634', borderWidth: 1, borderColor: '#00E5FF', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
+              style={{ backgroundColor: '#1E2634', borderWidth: 1, borderColor: '#00E5FF', paddingHorizontal: 6, paddingVertical: 2.5, borderRadius: 4 }}
             >
-              <Text style={{ color: '#00E5FF', fontSize: 9.5, fontWeight: '900', fontFamily: 'monospace' }}>📂 .GLB/.OBJ 열기</Text>
+              <Text style={{ color: '#00E5FF', fontSize: 9.5, fontWeight: '900', fontFamily: 'monospace' }}>📂 .GLB</Text>
             </TouchableOpacity>
           )}
           {(['CEL', 'WIRE', 'NEON'] as const).map((mode) => (
@@ -441,9 +450,9 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
               }}
               style={{
                 backgroundColor: shader === mode ? '#FF6B2C' : '#1E2634',
-                paddingHorizontal: 7,
-                paddingVertical: 3,
-                borderRadius: 5,
+                paddingHorizontal: 6,
+                paddingVertical: 2.5,
+                borderRadius: 4,
               }}
             >
               <Text style={{ color: '#FFF', fontSize: 9.5, fontWeight: '800', fontFamily: 'monospace' }}>{mode}</Text>
@@ -456,13 +465,13 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
             }}
             style={{
               backgroundColor: autoSpin ? '#22C55E' : '#1E2634',
-              paddingHorizontal: 7,
-              paddingVertical: 3,
-              borderRadius: 5,
+              paddingHorizontal: 6,
+              paddingVertical: 2.5,
+              borderRadius: 4,
             }}
           >
             <Text style={{ color: '#FFF', fontSize: 9.5, fontWeight: '800', fontFamily: 'monospace' }}>
-              {autoSpin ? '⟳ SPIN ON' : '⏸ PAUSED'}
+              {autoSpin ? '⟳' : '⏸'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -471,9 +480,9 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
       {Platform.OS === 'web' ? (
         React.createElement('canvas', {
           ref: canvasRef,
-          width: 480,
-          height: 175,
-          style: { width: '100%', height: 175, display: 'block', cursor: 'grab' },
+          style: square
+            ? { width: '100%', aspectRatio: '1 / 1', maxHeight: 225, display: 'block', cursor: 'grab' }
+            : { width: '100%', height: 195, display: 'block', cursor: 'grab' },
         })
       ) : (
         <View style={{ padding: 16, alignItems: 'center', justifyContent: 'center' }}>
