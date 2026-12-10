@@ -768,6 +768,43 @@ export const ApiClient = {
     return response.json();
   },
 
+  // ── Wave 4: Indie Launch Hub Press Kit API ──
+  getPressKits: async (): Promise<any[]> => {
+    try {
+      const response = await fetchWithRetry(`${BASE_URL}/presskits`, { method: 'GET' }, 1, 15000);
+      if (!response.ok) return [];
+      return await response.json();
+    } catch {
+      return [];
+    }
+  },
+
+  savePressKit: async (payload: {
+    slug?: string;
+    game_title: string;
+    studio_name: string;
+    steam_app_id?: string;
+    release_date?: string;
+    price_usd?: string;
+    platforms?: string;
+    short_pitch?: string;
+    description?: string;
+    trailer_url?: string;
+    website_url?: string;
+    contact_email?: string;
+    header_image?: string;
+    screenshots?: string[];
+  }): Promise<{ ok: boolean; slug: string; publicUrl: string; presskit: any }> => {
+    const response = await fetch(`${BASE_URL}/presskits`, {
+      method: 'POST',
+      headers: ApiClient.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '프레스킷 저장 실패');
+    return body;
+  },
+
   // ── Upgrade 3: Showcase Structured QA Reviews ──
   getShowcaseQaReviews: async (showcaseId: number | string): Promise<any[]> => {
     try {

@@ -9,6 +9,7 @@ import AgentStudioRoomModal from '../components/AgentStudioRoomModal';
 import PlayLoopBaasModal from '../components/PlayLoopBaasModal';
 import SteamGrowthStudioModal from '../components/SteamGrowthStudioModal';
 import BetaPlaytestHubModal from '../components/BetaPlaytestHubModal';
+import IndieLaunchHubModal from '../components/IndieLaunchHubModal';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -234,6 +235,7 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [playloopBaasOpen, setPlayloopBaasOpen] = useState(false);
   const [steamGrowthOpen, setSteamGrowthOpen] = useState(false);
   const [betaHubOpen, setBetaHubOpen] = useState(false);
+  const [launchHubOpen, setLaunchHubOpen] = useState(false);
   const [pixelStudioOpen, setPixelStudioOpen] = useState(false);
   const [bgmStudioOpen, setBgmStudioOpen] = useState(false);
 
@@ -1102,6 +1104,13 @@ public class EnemyFollowOptimized : MonoBehaviour
               >
                 <Text style={[styles.quietActionText, { color: '#92400E' }]}>🔑 베타 키 테스트</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => setLaunchHubOpen(true)}
+                style={[styles.quietAction, { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#10B981' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#047857' }]}>💼 수익·프레스킷·행사</Text>
+              </TouchableOpacity>
             </View>
           </View>
           <View style={styles.jamFeature}>
@@ -1814,6 +1823,14 @@ public class EnemyFollowOptimized : MonoBehaviour
               desc: '테스트 빌드와 베타 키 풀을 등록하고, QA 설문을 마친 게이머에게 선착순으로 베타 키를 자동 지급합니다.',
               accent: '#F59E0B',
               onPress: () => setBetaHubOpen(true)
+            },
+            {
+              code: 'INDIE_LAUNCH_BIZ_HUB',
+              cat: 'launch_mkt',
+              title: '💼 스팀 수익·Boxleiter 계산기 · 프레스킷 · 스트리머 피칭 · 행사 D-Day',
+              desc: '예상 정산 수익 계산, 실시간 HTML 프레스킷 URL 생성, 한·영·일 스트리머 피칭 메일, 2027 페스티벌 마감 캘린더를 제공합니다.',
+              accent: '#10B981',
+              onPress: () => setLaunchHubOpen(true)
             }
           ]
             .filter((mod) => {
@@ -6323,6 +6340,11 @@ public class EnemyFollowOptimized : MonoBehaviour
       <BetaPlaytestHubModal
         visible={betaHubOpen}
         onClose={() => setBetaHubOpen(false)}
+        username={username}
+      />
+      <IndieLaunchHubModal
+        visible={launchHubOpen}
+        onClose={() => setLaunchHubOpen(false)}
         username={username}
       />
     </View>

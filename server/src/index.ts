@@ -2318,6 +2318,222 @@ app.post('/api/playtests/:id/submit', (req, res) => {
   }
 });
 
+// ── Wave 4: Indie Press Kit Builder API ──
+const escapeHtml = (raw: any): string =>
+  String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const safeExternalHref = (raw: any): string => {
+  const s = String(raw || '').trim();
+  return /^https?:\/\//i.test(s) ? s : '';
+};
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS presskits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT UNIQUE NOT NULL,
+    game_title TEXT NOT NULL,
+    studio_name TEXT NOT NULL,
+    steam_app_id TEXT,
+    release_date TEXT,
+    price_usd TEXT,
+    platforms TEXT DEFAULT 'PC (Steam)',
+    short_pitch TEXT,
+    description TEXT,
+    trailer_url TEXT,
+    website_url TEXT,
+    contact_email TEXT,
+    header_image TEXT,
+    screenshots_json TEXT DEFAULT '[]',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+try {
+  const pkCount = (db.prepare('SELECT COUNT(*) as c FROM presskits').get() as any).c;
+  if (pkCount === 0) {
+    db.prepare(`
+      INSERT INTO presskits (slug, game_title, studio_name, steam_app_id, release_date, price_usd, platforms, short_pitch, description, trailer_url, website_url, contact_email, header_image, screenshots_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      'shadow-dungeon',
+      'Shadow Dungeon: Abyss',
+      'PixelKnight Studio',
+      '3797790',
+      '2027 Q1 예정',
+      '$14.99',
+      'PC (Steam), Steam Deck',
+      '0.06초 히트스톱과 찰진 패링이 살아있는 2D 도트 액션 로그라이크',
+      'Shadow Dungeon: Abyss는 어둠의 심연 던전에서 패링과 대시 콤보로 보스를 공략하는 1인 개발 인디 액션 로그라이크입니다. 스트리머·기자분들께 리뷰용 스팀 키와 고해상도 스크린샷 팩을 무료 제공합니다.',
+      'https://store.steampowered.com/app/3797790/',
+      'https://gamedev-platform-expo-client.vercel.app',
+      'press@devground.io',
+      VERIFIED_UPCOMING_STEAM_GAMES[6].headerImage,
+      JSON.stringify([
+        VERIFIED_UPCOMING_STEAM_GAMES[6].screenshotUrl,
+        VERIFIED_UPCOMING_STEAM_GAMES[0].screenshotUrl,
+        VERIFIED_UPCOMING_STEAM_GAMES[2].screenshotUrl,
+      ])
+    );
+  }
+} catch {}
+
+app.get('/api/presskits', (_req, res) => {
+  const rows = db.prepare('SELECT * FROM presskits ORDER BY id DESC LIMIT 20').all() as any[];
+  res.json(
+    rows.map((r) => ({
+      ...r,
+      screenshots: (() => {
+        try { return JSON.parse(r.screenshots_json || '[]'); } catch { return []; }
+      })(),
+      publicUrl: `https://gamedev-platform.onrender.com/api/presskits/${encodeURIComponent(r.slug)}?format=html`,
+    }))
+  );
+});
+
+app.get('/api/presskits/:slug', (req, res) => {
+  const slug = String(req.params.slug || '').trim().toLowerCase();
+  const row = db.prepare('SELECT * FROM presskits WHERE slug = ?').get(slug) as any;
+  if (!row) return res.status(404).json({ error: 'Press kit not found' });
+
+  let screenshots: string[] = [];
+  try {
+    const parsed = JSON.parse(row.screenshots_json || '[]');
+    if (Array.isArray(parsed)) screenshots = parsed.map((s: any) => safeExternalHref(s)).filter(Boolean);
+  } catch {}
+
+  if (req.query.format === 'html') {
+    const headerImg = safeExternalHref(row.header_image);
+    const webHref = safeExternalHref(row.website_url);
+    const trailerHref = safeExternalHref(row.trailer_url);
+    const steamHref = row.steam_app_id ? `https://store.steampowered.com/app/${encodeURIComponent(row.steam_app_id)}/` : '';
+    const html = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(row.game_title)} — Official Press Kit</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #f8fafc; line-height: 1.65; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+    .hero { border-radius: 14px; overflow: hidden; border: 1px solid #334155; background: #111827; margin-bottom: 24px; }
+    .hero img { width: 100%; max-height: 360px; object-fit: cover; display: block; }
+    .hero-body { padding: 24px; }
+    h1 { margin: 0 0 8px; font-size: 30px; }
+    .badge { display: inline-block; background: #1b2838; color: #66c0f4; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-bottom: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .box { background: #111827; border: 1px solid #334155; border-radius: 12px; padding: 18px; }
+    .box h2 { margin-top: 0; font-size: 16px; color: #ffd166; }
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .shots img { width: 100%; border-radius: 8px; border: 1px solid #334155; }
+    a.btn { display: inline-block; background: #66c0f4; color: #0f172a; font-weight: 800; padding: 10px 16px; border-radius: 8px; text-decoration: none; margin-right: 8px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      ${headerImg ? `<img src="${escapeHtml(headerImg)}" alt="${escapeHtml(row.game_title)}" />` : ''}
+      <div class="hero-body">
+        <div class="badge">OFFICIAL INDIE PRESS KIT · DEVGROUND</div>
+        <h1>${escapeHtml(row.game_title)}</h1>
+        <p style="color:#cbd5e1;margin:0 0 12px;">${escapeHtml(row.short_pitch || '')}</p>
+        ${steamHref ? `<a class="btn" href="${escapeHtml(steamHref)}" target="_blank" rel="noopener">Steam 스토어 페이지 ↗</a>` : ''}
+        ${trailerHref ? `<a class="btn" href="${escapeHtml(trailerHref)}" target="_blank" rel="noopener" style="background:#ffd166;">트레일러 보기 ↗</a>` : ''}
+        ${webHref ? `<a class="btn" href="${escapeHtml(webHref)}" target="_blank" rel="noopener" style="background:#10b981;">공식 홈페이지 ↗</a>` : ''}
+      </div>
+    </div>
+    <div class="grid">
+      <div class="box">
+        <h2>📋 Fact Sheet</h2>
+        <p><strong>개발사:</strong> ${escapeHtml(row.studio_name)}</p>
+        <p><strong>출시 일정:</strong> ${escapeHtml(row.release_date || '미정')}</p>
+        <p><strong>예상 가격:</strong> ${escapeHtml(row.price_usd || '미정')}</p>
+        <p><strong>플랫폼:</strong> ${escapeHtml(row.platforms || 'PC (Steam)')}</p>
+        <p><strong>보도·키 문의:</strong> ${escapeHtml(row.contact_email || '미기재')}</p>
+      </div>
+      <div class="box">
+        <h2>📝 게임 소개</h2>
+        <p>${escapeHtml(row.description || '')}</p>
+      </div>
+    </div>
+    ${screenshots.length > 0 ? `<div class="box"><h2>🖼️ 스크린샷 (Click to Save)</h2><div class="shots">${screenshots.map((u) => `<img src="${escapeHtml(u)}" alt="screenshot" />`).join('')}</div></div>` : ''}
+  </div>
+</body>
+</html>`;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
+  }
+
+  return res.json({
+    ...row,
+    screenshots,
+    publicUrl: `https://gamedev-platform.onrender.com/api/presskits/${encodeURIComponent(row.slug)}?format=html`,
+  });
+});
+
+app.post('/api/presskits', (req, res) => {
+  const b = req.body || {};
+  const gameTitle = String(b.game_title || '').trim().slice(0, 120);
+  const studioName = String(b.studio_name || '').trim().slice(0, 80) || 'Indie Studio';
+  if (!gameTitle) {
+    return res.status(400).json({ error: 'game_title is required' });
+  }
+  const rawSlug = String(b.slug || gameTitle)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50);
+  const slug = rawSlug || `game-${Date.now()}`;
+  const steamMatch = String(b.steam_app_id || '').match(/(\d{4,10})/);
+  const steamAppId = steamMatch ? steamMatch[1] : '';
+  const screenshots = Array.isArray(b.screenshots)
+    ? b.screenshots.map((s: any) => safeExternalHref(s)).filter(Boolean).slice(0, 6)
+    : [];
+  const headerImg = safeExternalHref(b.header_image) || VERIFIED_UPCOMING_STEAM_GAMES[0].headerImage;
+
+  db.prepare(`
+    INSERT INTO presskits (slug, game_title, studio_name, steam_app_id, release_date, price_usd, platforms, short_pitch, description, trailer_url, website_url, contact_email, header_image, screenshots_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(slug) DO UPDATE SET
+      game_title = excluded.game_title,
+      studio_name = excluded.studio_name,
+      steam_app_id = excluded.steam_app_id,
+      release_date = excluded.release_date,
+      price_usd = excluded.price_usd,
+      platforms = excluded.platforms,
+      short_pitch = excluded.short_pitch,
+      description = excluded.description,
+      trailer_url = excluded.trailer_url,
+      website_url = excluded.website_url,
+      contact_email = excluded.contact_email,
+      header_image = excluded.header_image,
+      screenshots_json = excluded.screenshots_json
+  `).run(
+    slug,
+    gameTitle,
+    studioName,
+    steamAppId,
+    String(b.release_date || '출시 예정').slice(0, 50),
+    String(b.price_usd || '$14.99').slice(0, 30),
+    String(b.platforms || 'PC (Steam)').slice(0, 80),
+    String(b.short_pitch || '').slice(0, 200),
+    String(b.description || '').slice(0, 1500),
+    safeExternalHref(b.trailer_url),
+    safeExternalHref(b.website_url),
+    String(b.contact_email || '').slice(0, 120),
+    headerImg,
+    JSON.stringify(screenshots)
+  );
+
+  const saved = db.prepare('SELECT * FROM presskits WHERE slug = ?').get(slug) as any;
+  const publicUrl = `https://gamedev-platform.onrender.com/api/presskits/${encodeURIComponent(slug)}?format=html`;
+  return res.status(201).json({ ok: true, slug, publicUrl, presskit: saved });
+});
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS showcase_qa_reviews (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
