@@ -1,10 +1,79 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Modal, Image, Linking, ScrollView, Platform } from 'react-native';
 import { Theme } from '../theme';
 import { ApiClient } from '../api/ApiClient';
 import { NeumorphView } from '../components/NeumorphView';
 import { Asset3DViewer } from '../components/Asset3DViewer';
 import { Asset } from '../models/DevLog';
+
+type SpriteGridMode = '1x1' | '4x1' | '4x4';
+
+const SpriteSliceCanvas: React.FC<{
+  imageUrl: string;
+  grid: SpriteGridMode;
+  motion: 'IDLE' | 'RUN' | 'ATTACK';
+  frameTick: number;
+  onionSkin: boolean;
+  bgColor: string;
+}> = ({ imageUrl, grid, motion, frameTick, onionSkin, bgColor }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const img = new (window as any).Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      imgRef.current = img;
+    };
+    img.src = imageUrl;
+  }, [imageUrl]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const canvas = canvasRef.current;
+    const img = imgRef.current;
+    if (!canvas || !img || !img.complete || img.naturalWidth === 0) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = false;
+
+    const cols = grid === '1x1' ? 1 : 4;
+    const rows = grid === '4x4' ? 4 : 1;
+    const rowIdx = grid === '4x4' ? (motion === 'IDLE' ? 0 : motion === 'RUN' ? 1 : 2) : 0;
+    const colIdx = grid === '1x1' ? 0 : frameTick % cols;
+    const sw = Math.max(1, Math.floor(img.naturalWidth / cols));
+    const sh = Math.max(1, Math.floor(img.naturalHeight / rows));
+
+    const drawCell = (c: number, r: number, alpha: number, dx: number, dy: number) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const scale = Math.min((w - 24) / sw, (h - 20) / sh);
+      const dw = sw * scale;
+      const dh = sh * scale;
+      ctx.drawImage(img, c * sw, r * sh, sw, sh, (w - dw) / 2 + dx, (h - dh) / 2 + dy, dw, dh);
+      ctx.restore();
+    };
+
+    if (onionSkin) {
+      const prevCol = grid === '1x1' ? 0 : (colIdx + cols - 1) % cols;
+      drawCell(prevCol, rowIdx, 0.28, -10, -3);
+    }
+    drawCell(colIdx, rowIdx, 1, 0, 0);
+  }, [imageUrl, grid, motion, frameTick, onionSkin, bgColor]);
+
+  return React.createElement('canvas', {
+    ref: canvasRef,
+    width: 420,
+    height: 150,
+    style: { width: '100%', height: 150, display: 'block', backgroundColor: bgColor },
+  });
+};
 
 interface Props {
   onAssetClick?: (id: string) => void;
@@ -42,6 +111,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
   const [animFps, setAnimFps] = useState<number>(8);
   const [onionSkinMap, setOnionSkinMap] = useState<Record<string, boolean>>({});
   const [spriteBgMap, setSpriteBgMap] = useState<Record<string, 'grid' | 'dark' | 'light'>>({});
+  const [spriteGridMap, setSpriteGridMap] = useState<Record<string, SpriteGridMode>>({});
   const [animTick, setAnimTick] = useState<number>(0);
 
   const hasPlayingAnim = Object.values(animPlayingMap).some(Boolean);
@@ -364,41 +434,56 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
           {item.image_url ? (() => {
             const bgChoice = spriteBgMap[item.id] || 'grid';
             const stageBg = bgChoice === 'light' ? '#E2E8F0' : bgChoice === 'dark' ? '#070B12' : '#111827';
+            const gridChoice: SpriteGridMode = spriteGridMap[item.id] || '1x1';
+            const useFrameSlicer = Platform.OS === 'web' && item.category === '2D' && gridChoice !== '1x1';
             return (
               <View style={{ position: 'relative' }}>
-                <Image
-                  source={{ uri: item.image_url }}
-                  style={[
-                    styles.assetBannerImage,
-                    { backgroundColor: stageBg },
-                    animPlayingMap[item.id] && {
-                      transform: [
-                        {
-                          translateY:
-                            (animMotionMap[item.id] || 'IDLE') === 'IDLE'
-                              ? (animTick % 2 === 0 ? -3 : 2)
-                              : (animMotionMap[item.id] || 'IDLE') === 'RUN'
-                              ? (animTick % 2 === 0 ? -6 : 0)
-                              : 0,
-                        },
-                        {
-                          translateX:
-                            (animMotionMap[item.id] || 'IDLE') === 'ATTACK'
-                              ? (animTick === 1 ? 10 : animTick === 2 ? -5 : 0)
-                              : (animMotionMap[item.id] || 'IDLE') === 'RUN'
-                              ? (animTick % 2 === 0 ? 4 : -4)
-                              : 0,
-                        },
-                        {
-                          scaleX: (animMotionMap[item.id] || 'IDLE') === 'ATTACK' && animTick === 1 ? 1.08 : 1,
-                        },
-                      ],
-                    },
-                  ]}
-                  resizeMode={item.image_url.startsWith('data:image/') ? 'contain' : 'cover'}
-                />
+                {useFrameSlicer ? (
+                  <View style={[styles.assetBannerImage, { backgroundColor: stageBg, overflow: 'hidden', padding: 0 }]}>
+                    <SpriteSliceCanvas
+                      imageUrl={item.image_url}
+                      grid={gridChoice}
+                      motion={animMotionMap[item.id] || 'IDLE'}
+                      frameTick={animTick}
+                      onionSkin={Boolean(onionSkinMap[item.id])}
+                      bgColor={stageBg}
+                    />
+                  </View>
+                ) : (
+                  <Image
+                    source={{ uri: item.image_url }}
+                    style={[
+                      styles.assetBannerImage,
+                      { backgroundColor: stageBg },
+                      animPlayingMap[item.id] && {
+                        transform: [
+                          {
+                            translateY:
+                              (animMotionMap[item.id] || 'IDLE') === 'IDLE'
+                                ? (animTick % 2 === 0 ? -3 : 2)
+                                : (animMotionMap[item.id] || 'IDLE') === 'RUN'
+                                ? (animTick % 2 === 0 ? -6 : 0)
+                                : 0,
+                          },
+                          {
+                            translateX:
+                              (animMotionMap[item.id] || 'IDLE') === 'ATTACK'
+                                ? (animTick === 1 ? 10 : animTick === 2 ? -5 : 0)
+                                : (animMotionMap[item.id] || 'IDLE') === 'RUN'
+                                ? (animTick % 2 === 0 ? 4 : -4)
+                                : 0,
+                          },
+                          {
+                            scaleX: (animMotionMap[item.id] || 'IDLE') === 'ATTACK' && animTick === 1 ? 1.08 : 1,
+                          },
+                        ],
+                      },
+                    ]}
+                    resizeMode={item.image_url.startsWith('data:image/') ? 'contain' : 'cover'}
+                  />
+                )}
                 {/* Onion Skin Ghost Frame Overlay */}
-                {animPlayingMap[item.id] && onionSkinMap[item.id] && (
+                {!useFrameSlicer && animPlayingMap[item.id] && onionSkinMap[item.id] && (
                   <Image
                     source={{ uri: item.image_url }}
                     style={[
@@ -448,7 +533,22 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                           );
                         })}
                       </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                        {Platform.OS === 'web' && (
+                          <TouchableOpacity
+                            onPress={(e: any) => {
+                              e?.stopPropagation?.();
+                              const nextGrid: SpriteGridMode = gridChoice === '1x1' ? '4x1' : gridChoice === '4x1' ? '4x4' : '1x1';
+                              setSpriteGridMap((prev) => ({ ...prev, [item.id]: nextGrid }));
+                              if (nextGrid !== '1x1') setAnimPlayingMap((prev) => ({ ...prev, [item.id]: true }));
+                            }}
+                            style={{ backgroundColor: gridChoice !== '1x1' ? '#00E5FF' : '#1E2634', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
+                          >
+                            <Text style={{ fontSize: 9.5, fontWeight: '900', color: gridChoice !== '1x1' ? '#0B0F16' : '#00E5FF', fontFamily: 'monospace' }}>
+                              GRID:{gridChoice}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
                         <TouchableOpacity
                           onPress={(e: any) => {
                             e?.stopPropagation?.();

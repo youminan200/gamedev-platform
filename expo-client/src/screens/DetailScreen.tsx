@@ -17,27 +17,91 @@ const extractYouTubeId = (text?: string): string | null => {
   return m ? m[1] : null;
 };
 
+const renderSyntaxHighlightedCode = (code: string) => {
+  return code.split('\n').map((line, lIdx) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('#')) {
+      return (
+        <Text key={lIdx} style={{ color: '#64748B', fontFamily: Platform.OS === 'web' ? 'monospace' : undefined, fontSize: 13, lineHeight: 20 }}>
+          {line}
+        </Text>
+      );
+    }
+    const tokens = line.split(/(\b(?:using|public|private|class|void|float|int|bool|return|if|else|var|func|extends|const|for|new|while|true|false)\b|\b\d+(?:\.\d+)?f?\b)/g);
+    return (
+      <Text key={lIdx} style={{ color: '#E2E8F0', fontFamily: Platform.OS === 'web' ? 'monospace' : undefined, fontSize: 13, lineHeight: 20 }}>
+        {tokens.map((tok, tIdx) => {
+          if (/^(using|public|private|class|void|float|int|bool|return|if|else|var|func|extends|const|for|new|while|true|false)$/.test(tok)) {
+            return <Text key={tIdx} style={{ color: '#C084FC', fontWeight: '700' }}>{tok}</Text>;
+          }
+          if (/^\d+(?:\.\d+)?f?$/.test(tok)) {
+            return <Text key={tIdx} style={{ color: '#FB923C' }}>{tok}</Text>;
+          }
+          return <Text key={tIdx}>{tok}</Text>;
+        })}
+      </Text>
+    );
+  });
+};
+
 const renderFormattedContent = (raw?: string, textStyle?: any) => {
   if (!raw) return null;
   const parts = raw.split(/(```[\s\S]*?```)/g);
   return parts.map((part, idx) => {
     if (part.startsWith('```') && part.endsWith('```')) {
+      const langLine = (part.match(/^```([a-zA-Z0-9_-]+)/) || [])[1] || 'CODE';
       const code = part.replace(/^```[a-zA-Z0-9_-]*\n?/, '').replace(/```$/, '').trim();
       return (
-        <View key={idx} style={{ backgroundColor: '#0F172A', borderRadius: 12, padding: 14, marginVertical: 10 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-            <Text style={{ color: '#38BDF8', fontSize: 11, fontWeight: '700' }}>💻 CODE SNIPPET</Text>
+        <View key={idx} style={{ backgroundColor: '#0B0F16', borderWidth: 1, borderColor: '#273244', borderRadius: 12, padding: 14, marginVertical: 10 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+            <Text style={{ color: '#00E5FF', fontSize: 11, fontWeight: '900', fontFamily: 'monospace' }}>💻 {langLine.toUpperCase()} SNIPPET</Text>
             <TouchableOpacity onPress={() => { try { navigator?.clipboard?.writeText(code); } catch {} }}>
-              <Text style={{ color: '#94A3B8', fontSize: 11, fontWeight: '700' }}>📋 코드 복사</Text>
+              <Text style={{ color: '#FF6B2C', fontSize: 11, fontWeight: '800', fontFamily: 'monospace' }}>📋 코드 복사</Text>
             </TouchableOpacity>
           </View>
-          <Text style={{ color: '#F8FAFC', fontFamily: Platform.OS === 'web' ? 'monospace' : undefined, fontSize: 13, lineHeight: 20 }}>
-            {code}
-          </Text>
+          <View>{renderSyntaxHighlightedCode(code)}</View>
         </View>
       );
     }
-    return <Text key={idx} style={textStyle}>{part}</Text>;
+    const lines = part.split('\n');
+    return (
+      <View key={idx} style={{ marginBottom: 8, gap: 4 }}>
+        {lines.map((line, lIdx) => {
+          const t = line.trim();
+          if (t.startsWith('## ')) {
+            return <Text key={lIdx} style={{ fontSize: 18, fontWeight: '900', color: Theme.colors.primary, marginTop: 8, marginBottom: 2 }}>{t.slice(3)}</Text>;
+          }
+          if (t.startsWith('### ')) {
+            return <Text key={lIdx} style={{ fontSize: 15.5, fontWeight: '800', color: Theme.colors.accent, marginTop: 6 }}>{t.slice(4)}</Text>;
+          }
+          if (t.startsWith('> ')) {
+            return (
+              <View key={lIdx} style={{ borderLeftWidth: 3, borderLeftColor: Theme.colors.accent, backgroundColor: Theme.colors.insetBg, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 4, marginVertical: 3 }}>
+                <Text style={{ fontSize: 14, color: Theme.colors.text, fontWeight: '600' }}>{t.slice(2)}</Text>
+              </View>
+            );
+          }
+          if (t.startsWith('- [x] ') || t.startsWith('- [ ] ')) {
+            const done = t.startsWith('- [x] ');
+            return (
+              <Text key={lIdx} style={{ fontSize: 14.5, color: done ? '#22C55E' : Theme.colors.textLight, fontWeight: '600', lineHeight: 22 }}>
+                {done ? '✅ ' : '⬜ '}{t.slice(6)}
+              </Text>
+            );
+          }
+          const segs = line.split(/(\*\*[^*]+\*\*)/g);
+          return (
+            <Text key={lIdx} style={[textStyle, { marginBottom: 2 }]}>
+              {segs.map((seg, sIdx) =>
+                seg.startsWith('**') && seg.endsWith('**')
+                  ? <Text key={sIdx} style={{ fontWeight: '900', color: Theme.colors.text }}>{seg.slice(2, -2)}</Text>
+                  : seg
+              )}
+            </Text>
+          );
+        })}
+      </View>
+    );
   });
 };
 
@@ -97,7 +161,7 @@ export const DetailScreen: React.FC<{
   };
 
   const handleShare = async () => {
-    const shareUrl = `https://gamedev-platform-expo-client.vercel.app/?devlog=${id}`;
+    const shareUrl = ApiClient.getDevLogShareCardUrl(id);
     const shareText = `[DevGround] ${devlog?.title || 'DevLog'} 🎮`;
     try {
       if (typeof navigator !== 'undefined' && (navigator as any).share) {
@@ -122,6 +186,7 @@ export const DetailScreen: React.FC<{
       setLoading(true);
       const data = await ApiClient.getDevLogDetails(id);
       setDevlog(data);
+      setSeriesEpisodes(Array.isArray(data?.series_episodes) ? data.series_episodes : []);
     } catch (e) {
       console.error(e);
     } finally {
@@ -274,6 +339,34 @@ export const DetailScreen: React.FC<{
                 <View style={{ width: `${Math.min(100, Math.max(0, Number(devlog.progress_pct)))}%`, height: '100%', backgroundColor: '#10B981' }} />
               </View>
             ) : null}
+            {seriesEpisodes.length > 1 && (() => {
+              const curIdx = seriesEpisodes.findIndex((ep) => String(ep.id) === String(id));
+              const prevEp = curIdx > 0 ? seriesEpisodes[curIdx - 1] : null;
+              const nextEp = curIdx >= 0 && curIdx < seriesEpisodes.length - 1 ? seriesEpisodes[curIdx + 1] : null;
+              return (
+                <View style={{ marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#273244', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <TouchableOpacity
+                      disabled={!prevEp}
+                      onPress={() => prevEp && onSelectEpisode?.(String(prevEp.id))}
+                      style={{ backgroundColor: prevEp ? '#1E2634' : '#0F131A', borderWidth: 1, borderColor: prevEp ? '#A855F7' : '#273244', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, opacity: prevEp ? 1 : 0.45 }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#E9D5FF', fontFamily: 'monospace' }}>◀ 이전 화</Text>
+                    </TouchableOpacity>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#94A3B8', fontFamily: 'monospace' }}>
+                      {curIdx + 1} / {seriesEpisodes.length}화
+                    </Text>
+                    <TouchableOpacity
+                      disabled={!nextEp}
+                      onPress={() => nextEp && onSelectEpisode?.(String(nextEp.id))}
+                      style={{ backgroundColor: nextEp ? '#A855F7' : '#0F131A', borderWidth: 1, borderColor: nextEp ? '#A855F7' : '#273244', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, opacity: nextEp ? 1 : 0.45 }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFF', fontFamily: 'monospace' }}>다음 화 ▶</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })()}
           </View>
         ) : null}
         <TouchableOpacity style={[styles.editBtn, { backgroundColor: '#EEF2FF' }]} onPress={handleTranslate} disabled={translating}>
@@ -282,7 +375,7 @@ export const DetailScreen: React.FC<{
           </Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.editBtn} onPress={handleShare}>
-          <Text style={styles.editBtnText}>{shared ? '✅ 링크 복사됨' : '🔗 이 글 공유하기'}</Text>
+          <Text style={styles.editBtnText}>{shared ? '✅ SNS 공유 카드 URL 복사됨' : '🔗 SNS 리치 공유 카드 복사'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.editBtn, { backgroundColor: reportedDone ? '#DCFCE7' : '#FEF2F2' }]}

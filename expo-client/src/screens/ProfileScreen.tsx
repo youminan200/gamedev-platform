@@ -385,11 +385,98 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
           <Text style={styles.statLabel}>무료 에셋</Text>
         </NeumorphView>
 
-        <NeumorphView radius={6} style={styles.statCard}>
+        <NeumorphView radius={10} style={styles.statCard}>
           <Text style={styles.statNumber}>♥ {totalLikes}</Text>
           <Text style={styles.statLabel}>받은 응원</Text>
         </NeumorphView>
       </View>
+
+      {/* 🌱 Wave 6 Feature 2: Developer 16-Week Activity Grass Heatmap & Badges */}
+      <NeumorphView
+        radius={12}
+        style={{
+          marginHorizontal: 16,
+          marginBottom: 16,
+          padding: 14,
+          backgroundColor: Theme.colors.surface,
+          borderWidth: 1,
+          borderColor: Theme.colors.border,
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
+          <Text style={{ fontSize: 13, fontWeight: '900', color: Theme.colors.text, fontFamily: 'monospace' }}>
+            🌱 DEV_STREAK // 16주 개발 활동 잔디
+          </Text>
+          <View style={{ backgroundColor: 'rgba(255, 107, 44, 0.16)', borderWidth: 1, borderColor: '#FF6B2C', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+            <Text style={{ fontSize: 11, fontWeight: '900', color: '#FF6B2C', fontFamily: 'monospace' }}>
+              🔥 {profile?.streak_days || 0}일 연속 스트릭
+            </Text>
+          </View>
+        </View>
+
+        {(() => {
+          const days = profile?.activity_days && profile.activity_days.length === 112
+            ? profile.activity_days
+            : Array.from({ length: 112 }, (_, idx) => ({ date: String(idx), count: idx > 106 ? 1 : 0 }));
+          const weeks: Array<Array<{ date: string; count: number }>> = [];
+          for (let w = 0; w < 16; w++) {
+            weeks.push(days.slice(w * 7, w * 7 + 7));
+          }
+          const getGrassColor = (c: number) => {
+            if (c <= 0) return Theme.isDark ? '#0B0F16' : '#E2E8F0';
+            if (c === 1) return '#14532D';
+            if (c === 2) return '#16A34A';
+            if (c === 3) return '#22C55E';
+            return '#4ADE80';
+          };
+          return (
+            <View style={{ backgroundColor: Theme.colors.insetBg, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 10, marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 3 }}>
+                {weeks.map((week, wIdx) => (
+                  <View key={wIdx} style={{ gap: 3, flex: 1 }}>
+                    {week.map((day, dIdx) => (
+                      <View
+                        key={day.date + '_' + dIdx}
+                        style={{
+                          height: 11,
+                          borderRadius: 2.5,
+                          backgroundColor: getGrassColor(day.count),
+                          borderWidth: 0.5,
+                          borderColor: Theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)',
+                        }}
+                      />
+                    ))}
+                  </View>
+                ))}
+              </View>
+            </View>
+          );
+        })()}
+
+        {/* Earned Achievement Badges */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {(profile?.badges && profile.badges.length > 0
+            ? profile.badges
+            : [{ id: 'founder', label: '🛠️ Engine Forge 빌더', color: '#FF6B2C' }]
+          ).map((b) => (
+            <View
+              key={b.id}
+              style={{
+                backgroundColor: Theme.colors.insetBg,
+                borderWidth: 1,
+                borderColor: b.color,
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 6,
+              }}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: b.color, fontFamily: 'monospace' }}>
+                {b.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </NeumorphView>
 
       {/* 📊 Feature 4: DevLog ➔ Web Demo Play ➔ Steam Wishlist Conversion Funnel Dashboard */}
       <NeumorphView

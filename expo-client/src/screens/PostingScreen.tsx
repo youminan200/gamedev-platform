@@ -30,6 +30,11 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
   const [pixelModalOpen, setPixelModalOpen] = useState(false);
   const [steamGames, setSteamGames] = useState<SteamUpcomingGame[]>([]);
   const [showSteamPicker, setShowSteamPicker] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
+
+  const insertMarkdownSnippet = (snippet: string) => {
+    setContent((prev) => (prev ? `${prev.replace(/\n*$/, '')}\n${snippet}` : snippet));
+  };
 
   useEffect(() => {
     ApiClient.getSteamUpcomingGames().then(setSteamGames).catch(() => {});
@@ -315,7 +320,35 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
           </View>
         )}
 
-        <Text style={styles.label}>Content (본문 · 1클릭 패치노트/개발일지 양식 자동 삽입)</Text>
+        <Text style={styles.label}>Content (본문 · 마크다운 에디터 &amp; 원클릭 양식)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          {[
+            { label: 'H2 제목', snippet: '## 핵심 구현 포인트\n' },
+            { label: '굵게', snippet: '**강조할 내용** ' },
+            { label: '☑️ 체크리스트', snippet: '- [x] 구현 완료\n- [ ] 다음 패치 예정\n' },
+            { label: '💻 C# 코드', snippet: '```csharp\npublic void Execute() {\n    Debug.Log("Engine Forge!");\n}\n```\n' },
+            { label: '> 요약 콜아웃', snippet: '> 💡 핵심 팁: 오브젝트 풀링으로 GC 스파이크 제거\n' },
+          ].map((tool) => (
+            <TouchableOpacity
+              key={tool.label}
+              onPress={() => {
+                setPreviewMode(false);
+                insertMarkdownSnippet(tool.snippet);
+              }}
+              style={{ backgroundColor: Theme.colors.pillBg, borderWidth: 1, borderColor: Theme.colors.border, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6 }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: Theme.colors.text, fontFamily: 'monospace' }}>{tool.label}</Text>
+            </TouchableOpacity>
+          ))}
+          <TouchableOpacity
+            onPress={() => setPreviewMode((p) => !p)}
+            style={{ backgroundColor: previewMode ? '#00E5FF' : '#FF6B2C', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '900', color: previewMode ? '#0B0F16' : '#FFF', fontFamily: 'monospace' }}>
+              {previewMode ? '✏️ 편집 돌아가기' : '👁️ 마크다운 미리보기'}
+            </Text>
+          </TouchableOpacity>
+        </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
           <TouchableOpacity
             onPress={() => {
@@ -344,17 +377,31 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
             </Text>
           </TouchableOpacity>
         </View>
-        <NeumorphView radius={6} style={[styles.inputContainer, styles.textAreaContainer]}>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={content}
-            onChangeText={setContent}
-            editable={!isPosting}
-            multiline
-            placeholder="개발 진척도, 시행착오, 스크린샷 설명, 유튜브 링크 등을 자유롭게 적어보세요..."
-            placeholderTextColor={Theme.colors.textLight}
-          />
-        </NeumorphView>
+        {previewMode ? (
+          <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.accent, borderRadius: 10, padding: 14, minHeight: 160, marginBottom: 18, gap: 6 }}>
+            <Text style={{ fontSize: 10.5, fontWeight: '900', color: Theme.colors.accent, fontFamily: 'monospace', marginBottom: 4 }}>// MARKDOWN LIVE PREVIEW</Text>
+            {(content || '미리볼 본문을 입력해 주세요.').split('\n').map((line, i) => {
+              const t = line.trim();
+              if (t.startsWith('## ')) return <Text key={i} style={{ fontSize: 16, fontWeight: '900', color: Theme.colors.primary, marginTop: 4 }}>{t.slice(3)}</Text>;
+              if (t.startsWith('### ')) return <Text key={i} style={{ fontSize: 14.5, fontWeight: '800', color: Theme.colors.accent, marginTop: 2 }}>{t.slice(4)}</Text>;
+              if (t.startsWith('> ')) return <View key={i} style={{ borderLeftWidth: 3, borderLeftColor: Theme.colors.accent, paddingLeft: 10, paddingVertical: 3, backgroundColor: Theme.colors.insetBg }}><Text style={{ fontSize: 13, color: Theme.colors.text }}>{t.slice(2)}</Text></View>;
+              if (t.startsWith('- [x] ') || t.startsWith('- [ ] ')) return <Text key={i} style={{ fontSize: 13, color: t.startsWith('- [x]') ? '#22C55E' : Theme.colors.textLight }}>{t.startsWith('- [x]') ? '✅ ' : '⬜ '}{t.slice(6)}</Text>;
+              return <Text key={i} style={{ fontSize: 13.5, color: Theme.colors.text, lineHeight: 20 }}>{line}</Text>;
+            })}
+          </View>
+        ) : (
+          <NeumorphView radius={6} style={[styles.inputContainer, styles.textAreaContainer]}>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              value={content}
+              onChangeText={setContent}
+              editable={!isPosting}
+              multiline
+              placeholder="개발 진척도, 시행착오, 스크린샷 설명, 유튜브 링크 등을 자유롭게 적어보세요..."
+              placeholderTextColor={Theme.colors.textLight}
+            />
+          </NeumorphView>
+        )}
 
         <Text style={styles.label}>📊 A안 vs B안 밸런스·디자인 투표함 추가 (선택 · 1클릭 프리셋)</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>

@@ -910,6 +910,15 @@ export const ApiClient = {
     return response.json();
   },
 
+  getNotificationStreamUrl: (): string | null => {
+    if (!authToken) return null;
+    return `${BASE_URL}/notifications/stream?token=${encodeURIComponent(authToken)}`;
+  },
+
+  getDevLogShareCardUrl: (id: string): string => {
+    return `https://gamedev-platform.onrender.com/api/share/devlog/${encodeURIComponent(id)}`;
+  },
+
   getClientVoterKey: (): string => {
     const uname = ApiClient.getUsername();
     if (uname) return `u_${uname}`;

@@ -4,39 +4,194 @@ import { Theme } from '../theme';
 
 type ShaderMode = 'CEL' | 'WIRE' | 'NEON';
 
+interface MeshData {
+  vertices: Array<[number, number, number]>;
+  faces: Array<{ idx: number[]; baseColor: string }>;
+  sourceLabel: string;
+}
+
 interface Asset3DViewerProps {
   title: string;
   fileUrl?: string;
 }
 
-const VERTICES: Array<[number, number, number]> = [
-  [-1, -1, -1],
-  [1, -1, -1],
-  [1, 1, -1],
-  [-1, 1, -1],
-  [-1, -1, 1],
-  [1, -1, 1],
-  [1, 1, 1],
-  [-1, 1, 1],
-  [0, 1.65, 0],
-];
+const DEFAULT_MESH: MeshData = {
+  vertices: [
+    [-1, -1, -1],
+    [1, -1, -1],
+    [1, 1, -1],
+    [-1, 1, -1],
+    [-1, -1, 1],
+    [1, -1, 1],
+    [1, 1, 1],
+    [-1, 1, 1],
+    [0, 1.65, 0],
+  ],
+  faces: [
+    { idx: [4, 5, 6, 7], baseColor: '#FF6B2C' },
+    { idx: [0, 1, 2, 3], baseColor: '#1E293B' },
+    { idx: [0, 3, 7, 4], baseColor: '#334155' },
+    { idx: [1, 5, 6, 2], baseColor: '#0EA5E9' },
+    { idx: [0, 4, 5, 1], baseColor: '#0F172A' },
+    { idx: [3, 2, 8], baseColor: '#A855F7' },
+    { idx: [2, 6, 8], baseColor: '#F97316' },
+    { idx: [6, 7, 8], baseColor: '#00E5FF' },
+    { idx: [7, 3, 8], baseColor: '#6366F1' },
+  ],
+  sourceLabel: 'PREVIEW MESH',
+};
 
-const FACES: Array<{ idx: number[]; baseColor: string }> = [
-  { idx: [4, 5, 6, 7], baseColor: '#FF6B2C' },
-  { idx: [0, 1, 2, 3], baseColor: '#1E293B' },
-  { idx: [0, 3, 7, 4], baseColor: '#334155' },
-  { idx: [1, 5, 6, 2], baseColor: '#0EA5E9' },
-  { idx: [0, 4, 5, 1], baseColor: '#0F172A' },
-  { idx: [3, 2, 8], baseColor: '#A855F7' },
-  { idx: [2, 6, 8], baseColor: '#F97316' },
-  { idx: [6, 7, 8], baseColor: '#00E5FF' },
-  { idx: [7, 3, 8], baseColor: '#6366F1' },
-];
+const PALETTE = ['#FF6B2C', '#0EA5E9', '#A855F7', '#334155', '#00E5FF', '#F59E0B'];
+
+function normalizeMesh(vertices: Array<[number, number, number]>, faces: Array<{ idx: number[]; baseColor: string }>, sourceLabel: string): MeshData {
+  if (vertices.length === 0 || faces.length === 0) return DEFAULT_MESH;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const [x, y, z] of vertices) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const maxSpan = Math.max(0.0001, maxX - minX, maxY - minY, maxZ - minZ);
+  const scale = 2.4 / maxSpan;
+  const normVerts: Array<[number, number, number]> = vertices.map(([x, y, z]) => [
+    (x - cx) * scale,
+    (y - cy) * scale,
+    (z - cz) * scale,
+  ]);
+
+  // Keep <= 1800 faces smoothly sorted at 60fps
+  let sampledFaces = faces;
+  if (faces.length > 1800) {
+    const step = Math.ceil(faces.length / 1800);
+    sampledFaces = faces.filter((_, idx) => idx % step === 0);
+  }
+  return { vertices: normVerts, faces: sampledFaces, sourceLabel };
+}
+
+function parseObjMesh(objText: string, name = 'OBJ'): MeshData | null {
+  const vertices: Array<[number, number, number]> = [];
+  const faces: Array<{ idx: number[]; baseColor: string }> = [];
+  const lines = objText.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('v ')) {
+      const parts = line.split(/\s+/);
+      if (parts.length >= 4) {
+        vertices.push([parseFloat(parts[1]) || 0, parseFloat(parts[2]) || 0, parseFloat(parts[3]) || 0]);
+      }
+    } else if (line.startsWith('f ')) {
+      const parts = line.split(/\s+/).slice(1);
+      const idxs: number[] = [];
+      for (const p of parts) {
+        const rawIdx = parseInt(p.split('/')[0], 10);
+        if (!Number.isNaN(rawIdx)) {
+          const resolved = rawIdx < 0 ? vertices.length + rawIdx : rawIdx - 1;
+          if (resolved >= 0 && resolved < vertices.length) idxs.push(resolved);
+        }
+      }
+      if (idxs.length >= 3) {
+        faces.push({ idx: idxs.slice(0, 4), baseColor: PALETTE[faces.length % PALETTE.length] });
+      }
+    }
+  }
+  if (vertices.length === 0 || faces.length === 0) return null;
+  return normalizeMesh(vertices, faces, `${name} · ${vertices.length}V / ${faces.length}F`);
+}
+
+function parseGlbMesh(buffer: ArrayBuffer, name = 'GLB'): MeshData | null {
+  if (buffer.byteLength < 20) return null;
+  const view = new DataView(buffer);
+  const magic = view.getUint32(0, true);
+  if (magic !== 0x46546C67) return null; // 'glTF'
+
+  let offset = 12;
+  let gltfJson: any = null;
+  let binBuffer: Uint8Array | null = null;
+
+  while (offset + 8 <= buffer.byteLength) {
+    const chunkLen = view.getUint32(offset, true);
+    const chunkType = view.getUint32(offset + 4, true);
+    const chunkData = new Uint8Array(buffer, offset + 8, Math.min(chunkLen, buffer.byteLength - (offset + 8)));
+    if (chunkType === 0x4E4F534A) {
+      gltfJson = JSON.parse(new TextDecoder().decode(chunkData));
+    } else if (chunkType === 0x004E4942) {
+      binBuffer = chunkData;
+    }
+    offset += 8 + chunkLen;
+  }
+  if (!gltfJson || !binBuffer || !Array.isArray(gltfJson.meshes) || gltfJson.meshes.length === 0) return null;
+
+  const accessors = gltfJson.accessors || [];
+  const bufferViews = gltfJson.bufferViews || [];
+  const allVertices: Array<[number, number, number]> = [];
+  const allFaces: Array<{ idx: number[]; baseColor: string }> = [];
+
+  for (const mesh of gltfJson.meshes) {
+    for (const prim of mesh.primitives || []) {
+      const posIdx = prim.attributes?.POSITION;
+      if (posIdx === undefined) continue;
+      const posAcc = accessors[posIdx];
+      const posView = bufferViews[posAcc.bufferView];
+      if (!posAcc || !posView) continue;
+
+      const baseVertexOffset = allVertices.length;
+      const posOffset = binBuffer.byteOffset + (posView.byteOffset || 0) + (posAcc.byteOffset || 0);
+      const posStride = posView.byteStride || 12;
+      const posDv = new DataView(binBuffer.buffer, posOffset, posAcc.count * posStride);
+      for (let i = 0; i < posAcc.count; i++) {
+        const b = i * posStride;
+        allVertices.push([
+          posDv.getFloat32(b, true),
+          posDv.getFloat32(b + 4, true),
+          posDv.getFloat32(b + 8, true),
+        ]);
+      }
+
+      if (prim.indices !== undefined) {
+        const idxAcc = accessors[prim.indices];
+        const idxView = bufferViews[idxAcc.bufferView];
+        if (idxAcc && idxView) {
+          const iOff = binBuffer.byteOffset + (idxView.byteOffset || 0) + (idxAcc.byteOffset || 0);
+          const iDv = new DataView(binBuffer.buffer, iOff, idxView.byteLength);
+          const readIdx = (k: number) =>
+            idxAcc.componentType === 5123 ? iDv.getUint16(k * 2, true)
+            : idxAcc.componentType === 5121 ? iDv.getUint8(k)
+            : iDv.getUint32(k * 4, true);
+
+          for (let i = 0; i + 2 < idxAcc.count; i += 3) {
+            allFaces.push({
+              idx: [baseVertexOffset + readIdx(i), baseVertexOffset + readIdx(i + 1), baseVertexOffset + readIdx(i + 2)],
+              baseColor: PALETTE[allFaces.length % PALETTE.length],
+            });
+          }
+        }
+      } else {
+        for (let i = 0; i + 2 < posAcc.count; i += 3) {
+          allFaces.push({
+            idx: [baseVertexOffset + i, baseVertexOffset + i + 1, baseVertexOffset + i + 2],
+            baseColor: PALETTE[allFaces.length % PALETTE.length],
+          });
+        }
+      }
+    }
+  }
+
+  if (allVertices.length === 0 || allFaces.length === 0) return null;
+  return normalizeMesh(allVertices, allFaces, `${name} · ${allVertices.length}V / ${allFaces.length}T`);
+}
 
 export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) => {
   const [shader, setShader] = useState<ShaderMode>('CEL');
   const [autoSpin, setAutoSpin] = useState<boolean>(true);
+  const [meshSource, setMeshSource] = useState<string>(DEFAULT_MESH.sourceLabel);
+  const meshRef = useRef<MeshData>(DEFAULT_MESH);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const rotRef = useRef({ yaw: 0.65, pitch: 0.42, dragging: false, lastX: 0, lastY: 0 });
   const shaderRef = useRef<ShaderMode>(shader);
   const autoSpinRef = useRef<boolean>(autoSpin);
@@ -48,6 +203,72 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
   useEffect(() => {
     autoSpinRef.current = autoSpin;
   }, [autoSpin]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !fileUrl) return;
+    const clean = fileUrl.trim();
+    if (!/\.(glb|obj)(\?.*)?$/i.test(clean)) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(clean);
+        if (!res.ok || cancelled) return;
+        if (/\.glb(\?.*)?$/i.test(clean)) {
+          const buf = await res.arrayBuffer();
+          const parsed = parseGlbMesh(buf, 'REMOTE GLB');
+          if (parsed && !cancelled) {
+            meshRef.current = parsed;
+            setMeshSource(parsed.sourceLabel);
+          }
+        } else {
+          const text = await res.text();
+          const parsed = parseObjMesh(text, 'REMOTE OBJ');
+          if (parsed && !cancelled) {
+            meshRef.current = parsed;
+            setMeshSource(parsed.sourceLabel);
+          }
+        }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [fileUrl]);
+
+  const handleOpenLocalModel = (e: any) => {
+    e?.stopPropagation?.();
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (!fileInputRef.current) {
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = '.glb,.obj';
+      inp.onchange = (ev: any) => {
+        const file = ev.target?.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        if (file.name.toLowerCase().endsWith('.glb')) {
+          reader.onload = () => {
+            const parsed = parseGlbMesh(reader.result as ArrayBuffer, file.name.slice(0, 14));
+            if (parsed) {
+              meshRef.current = parsed;
+              setMeshSource(parsed.sourceLabel);
+            }
+          };
+          reader.readAsArrayBuffer(file);
+        } else {
+          reader.onload = () => {
+            const parsed = parseObjMesh(String(reader.result || ''), file.name.slice(0, 14));
+            if (parsed) {
+              meshRef.current = parsed;
+              setMeshSource(parsed.sourceLabel);
+            }
+          };
+          reader.readAsText(file);
+        }
+      };
+      fileInputRef.current = inp;
+    }
+    fileInputRef.current.value = '';
+    fileInputRef.current.click();
+  };
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -91,7 +312,6 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
       ctx.fillStyle = '#070B12';
       ctx.fillRect(0, 0, w, h);
 
-      // Blueprint floor grid
       ctx.strokeStyle = shaderRef.current === 'WIRE' ? 'rgba(0, 229, 255, 0.22)' : 'rgba(56, 189, 248, 0.1)';
       ctx.lineWidth = 1;
       for (let gx = 0; gx < w; gx += 28) {
@@ -104,14 +324,15 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
       const { yaw, pitch } = rotRef.current;
       const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
       const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+      const activeMesh = meshRef.current;
 
-      const projected = VERTICES.map(([vx, vy, vz]) => {
+      const projected = activeMesh.vertices.map(([vx, vy, vz]) => {
         const x1 = vx * cosY - vz * sinY;
         const z1 = vx * sinY + vz * cosY;
         const y2 = vy * cosP - z1 * sinP;
         const z2 = vy * sinP + z1 * cosP;
         const dist = 4.6;
-        const scale = 165 / (dist - z2);
+        const scale = 165 / Math.max(0.5, dist - z2);
         return {
           x: w / 2 + x1 * scale,
           y: h / 2 - y2 * scale + 10,
@@ -119,8 +340,8 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
         };
       });
 
-      const sortedFaces = FACES.map((face) => {
-        const avgZ = face.idx.reduce((sum, idx) => sum + projected[idx].z, 0) / face.idx.length;
+      const sortedFaces = activeMesh.faces.map((face) => {
+        const avgZ = face.idx.reduce((sum, idx) => sum + (projected[idx]?.z || 0), 0) / face.idx.length;
         return { ...face, avgZ };
       }).sort((a, b) => a.avgZ - b.avgZ);
 
@@ -128,6 +349,7 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
         ctx.beginPath();
         face.idx.forEach((vIdx, idx) => {
           const p = projected[vIdx];
+          if (!p) return;
           if (idx === 0) ctx.moveTo(p.x, p.y);
           else ctx.lineTo(p.x, p.y);
         });
@@ -137,31 +359,30 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
           ctx.fillStyle = 'rgba(0, 229, 255, 0.08)';
           ctx.fill();
           ctx.strokeStyle = '#00E5FF';
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 1.4;
           ctx.stroke();
         } else if (shaderRef.current === 'NEON') {
           ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
           ctx.fill();
           ctx.strokeStyle = '#E879F9';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.8;
           ctx.stroke();
         } else {
           ctx.fillStyle = face.baseColor;
           ctx.fill();
           ctx.strokeStyle = '#0F172A';
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = 1.2;
           ctx.stroke();
         }
       });
 
-      // RGB X/Y/Z Gizmo overlay (bottom-left)
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#EF4444'; ctx.beginPath(); ctx.moveTo(26, h - 22); ctx.lineTo(50, h - 14); ctx.stroke();
       ctx.strokeStyle = '#22C55E'; ctx.beginPath(); ctx.moveTo(26, h - 22); ctx.lineTo(26, h - 46); ctx.stroke();
       ctx.strokeStyle = '#38BDF8'; ctx.beginPath(); ctx.moveTo(26, h - 22); ctx.lineTo(10, h - 14); ctx.stroke();
       ctx.font = 'bold 11px monospace';
       ctx.fillStyle = '#94A3B8';
-      ctx.fillText('DRAG TO ORBIT · 3D MESH VIEWPORT', 66, h - 14);
+      ctx.fillText('DRAG TO ORBIT · GLB/OBJ REALTIME VIEWPORT', 66, h - 14);
 
       rafId = requestAnimationFrame(render);
     };
@@ -200,9 +421,17 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
         }}
       >
         <Text style={{ color: '#00E5FF', fontSize: 10.5, fontWeight: '900', fontFamily: 'monospace' }}>
-          🧊 3D_TURNTABLE // {fileUrl && /\.(glb|gltf|fbx|obj)/i.test(fileUrl) ? 'MODEL READY' : 'MESH PREVIEW'}
+          🧊 3D_FORGE // {meshSource}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+          {Platform.OS === 'web' && (
+            <TouchableOpacity
+              onPress={handleOpenLocalModel}
+              style={{ backgroundColor: '#1E2634', borderWidth: 1, borderColor: '#00E5FF', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
+            >
+              <Text style={{ color: '#00E5FF', fontSize: 9.5, fontWeight: '900', fontFamily: 'monospace' }}>📂 .GLB/.OBJ 열기</Text>
+            </TouchableOpacity>
+          )}
           {(['CEL', 'WIRE', 'NEON'] as const).map((mode) => (
             <TouchableOpacity
               key={mode}
@@ -243,8 +472,8 @@ export const Asset3DViewer: React.FC<Asset3DViewerProps> = ({ title, fileUrl }) 
         React.createElement('canvas', {
           ref: canvasRef,
           width: 480,
-          height: 170,
-          style: { width: '100%', height: 170, display: 'block', cursor: 'grab' },
+          height: 175,
+          style: { width: '100%', height: 175, display: 'block', cursor: 'grab' },
         })
       ) : (
         <View style={{ padding: 16, alignItems: 'center', justifyContent: 'center' }}>

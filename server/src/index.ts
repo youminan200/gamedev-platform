@@ -192,11 +192,39 @@ db.exec(`
   );
 `);
 
+const userNotifSseClients = new Map<number, Set<express.Response>>();
+
+const pushUserNotificationSse = (userId: number, payload: any) => {
+  const clients = userNotifSseClients.get(userId);
+  if (!clients || clients.size === 0) return;
+  const frame = `data: ${JSON.stringify(payload)}\n\n`;
+  for (const client of Array.from(clients)) {
+    try {
+      client.write(frame);
+    } catch {
+      clients.delete(client);
+    }
+  }
+};
+
 const createNotification = (userId: any, actorId: any, type: string, message: string, refType: string, refId: any) => {
   if (!userId || Number(userId) === Number(actorId)) return;
   try {
-    db.prepare('INSERT INTO notifications (user_id, type, message, ref_type, ref_id) VALUES (?, ?, ?, ?, ?)')
+    const info = db.prepare('INSERT INTO notifications (user_id, type, message, ref_type, ref_id) VALUES (?, ?, ?, ?, ?)')
       .run(userId, type, message, refType, Number(refId));
+    pushUserNotificationSse(Number(userId), {
+      type: 'notification',
+      item: {
+        id: String(info.lastInsertRowid),
+        user_id: Number(userId),
+        type,
+        message,
+        ref_type: refType,
+        ref_id: refId != null ? String(refId) : null,
+        is_read: false,
+        created_at: new Date().toISOString(),
+      },
+    });
   } catch (e) {
     console.error('notification error', e);
   }
@@ -1998,7 +2026,62 @@ app.get('/api/devlogs/:id', optionalAuthenticateToken, (req: any, res: any) => {
   }));
 
   devlog.comments = comments;
+  if (devlog.series_title) {
+    const epRows = db
+      .prepare('SELECT id, title, progress_pct, created_at FROM devlogs WHERE series_title = ? ORDER BY id ASC LIMIT 50')
+      .all(devlog.series_title) as any[];
+    devlog.series_episodes = epRows.map((ep) => ({
+      ...ep,
+      id: ep.id.toString(),
+    }));
+  } else {
+    devlog.series_episodes = [];
+  }
   res.json(devlog);
+});
+
+app.get('/api/share/devlog/:id', (req, res) => {
+  const devlog: any = db
+    .prepare('SELECT d.*, u.username as author FROM devlogs d LEFT JOIN users u ON d.user_id = u.id WHERE d.id = ?')
+    .get(req.params.id);
+  const esc = (s: string) =>
+    String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  const idStr = encodeURIComponent(String(req.params.id));
+  const targetUrl = `https://gamedev-platform-expo-client.vercel.app/?devlog=${idStr}`;
+  const title = devlog ? `${devlog.title} — @${devlog.author || 'IndieDev'} | DevGround` : 'DevGround 인디 게임 개발일지';
+  const rawDesc = devlog
+    ? `[${devlog.post_category || '개발일지'}] ♥ ${devlog.likes || 0} · ▶ 데모 ${devlog.demo_plays || 0}회 | ${String(devlog.content || '').replace(/```[\s\S]*?```/g, '').replace(/\s+/g, ' ').slice(0, 120)}`
+    : '인디 게임 개발자 커뮤니티 & 에셋 포지 DevGround';
+  const ogImg =
+    (devlog?.image_url && /^https?:\/\//i.test(String(devlog.image_url)) ? String(devlog.image_url) : '') ||
+    VERIFIED_UPCOMING_STEAM_GAMES[0].headerImage;
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(`<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>${esc(title)}</title>
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="${esc(title)}" />
+  <meta property="og:description" content="${esc(rawDesc)}" />
+  <meta property="og:image" content="${esc(ogImg)}" />
+  <meta property="og:url" content="${esc(targetUrl)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${esc(title)}" />
+  <meta name="twitter:description" content="${esc(rawDesc)}" />
+  <meta name="twitter:image" content="${esc(ogImg)}" />
+  <meta http-equiv="refresh" content="0;url=${esc(targetUrl)}" />
+</head>
+<body style="background:#0F131A;color:#F1F5F9;font-family:sans-serif;padding:32px;text-align:center;">
+  <h2>DevGround 개발일지로 이동 중...</h2>
+  <p><a href="${esc(targetUrl)}" style="color:#00E5FF;">여기를 클릭해 바로 열기</a></p>
+</body>
+</html>`);
 });
 
 app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
@@ -3158,7 +3241,57 @@ app.post('/api/assets/:id/like', authenticateToken, (req: any, res: any) => {
   res.json({ liked, likes: newLikes });
 });
 
-// Notifications
+// Notifications + Real-Time SSE Stream
+app.get('/api/notifications/stream', (req: any, res: any) => {
+  const authHeader = req.headers['authorization'];
+  const headerToken = authHeader && authHeader.split(' ')[1];
+  const rawToken = String(req.query?.token || headerToken || '').trim();
+  if (!rawToken) return res.status(401).json({ error: 'Token required' });
+
+  jwt.verify(rawToken, JWT_SECRET, (err: any, user: any) => {
+    if (err || !user?.id) return res.status(403).json({ error: 'Invalid token' });
+    const userId = Number(user.id);
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    (res as any).flushHeaders?.();
+
+    let bucket = userNotifSseClients.get(userId);
+    if (!bucket) {
+      bucket = new Set();
+      userNotifSseClients.set(userId, bucket);
+    }
+    bucket.add(res);
+
+    const items = db
+      .prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 30')
+      .all(userId)
+      .map((n: any) => ({ ...n, id: String(n.id), ref_id: n.ref_id != null ? String(n.ref_id) : null, is_read: !!n.is_read }));
+    const unread = items.filter((n: any) => !n.is_read).length;
+
+    try {
+      res.write(`data: ${JSON.stringify({ type: 'init', unread, items })}\n\n`);
+    } catch {}
+
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(': keepalive\n\n');
+      } catch {
+        clearInterval(heartbeat);
+        bucket?.delete(res);
+      }
+    }, 25000);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      bucket?.delete(res);
+      if (bucket && bucket.size === 0) userNotifSseClients.delete(userId);
+    });
+  });
+});
+
 app.get('/api/notifications', authenticateToken, (req: any, res: any) => {
   const items = db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(req.user.id)
     .map((n: any) => ({ ...n, id: String(n.id), ref_id: n.ref_id != null ? String(n.ref_id) : null, is_read: !!n.is_read }));
@@ -3298,6 +3431,47 @@ app.get('/api/users/:username', (req, res) => {
     id: a.id.toString()
   }));
 
+  // 112-day Activity Grass Heatmap, Streak & Badges
+  const dayCounts = new Map<string, number>();
+  const addActivityRows = (rows: Array<{ day?: string; cnt?: number }>) => {
+    rows.forEach((r) => {
+      if (!r.day) return;
+      dayCounts.set(r.day, (dayCounts.get(r.day) || 0) + Number(r.cnt || 1));
+    });
+  };
+  try {
+    addActivityRows(db.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as cnt FROM devlogs WHERE user_id = ? GROUP BY day").all(user.id) as any[]);
+    addActivityRows(db.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as cnt FROM assets WHERE user_id = ? GROUP BY day").all(user.id) as any[]);
+    addActivityRows(db.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as cnt FROM comments WHERE user_id = ? GROUP BY day").all(user.id) as any[]);
+    addActivityRows(db.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as cnt FROM jam_entries WHERE author = ? GROUP BY day").all(user.username) as any[]);
+  } catch {}
+
+  const activity_days: Array<{ date: string; count: number }> = [];
+  const today = new Date();
+  for (let i = 111; i >= 0; i--) {
+    const d = new Date(today.getTime() - i * 86400000);
+    const iso = d.toISOString().slice(0, 10);
+    activity_days.push({ date: iso, count: dayCounts.get(iso) || 0 });
+  }
+
+  let streak_days = 0;
+  for (let i = activity_days.length - 1; i >= 0; i--) {
+    if (activity_days[i].count > 0) streak_days++;
+    else if (i === activity_days.length - 1) continue; // Allow streak active if yesterday had activity
+    else break;
+  }
+
+  const jamCountRow = db.prepare('SELECT COUNT(*) as c FROM jam_entries WHERE author = ?').get(user.username) as any;
+  const jamCount = Number(jamCountRow?.c || 0);
+  const badges: Array<{ id: string; label: string; color: string }> = [
+    { id: 'founder', label: '🛠️ Engine Forge 빌더', color: '#FF6B2C' },
+  ];
+  if (streak_days >= 3) badges.push({ id: 'streak', label: `🔥 ${streak_days}일 연속 개발`, color: '#F59E0B' });
+  if (devlogCount >= 1) badges.push({ id: 'logger', label: `📝 개발일지 ${devlogCount}편`, color: '#00E5FF' });
+  if (assetCount >= 1) badges.push({ id: 'sharer', label: `🧊 무료 에셋 기여자`, color: '#A855F7' });
+  if (jamCount >= 1) badges.push({ id: 'jammer', label: `🏆 48H 게임잼 참가자`, color: '#22C55E' });
+  if (totalLikes >= 15) badges.push({ id: 'star', label: '⭐ 커뮤니티 인기 제작자', color: '#EAB308' });
+
   res.json({
     user: {
       id: user.id.toString(),
@@ -3317,6 +3491,9 @@ app.get('/api/users/:username', (req, res) => {
       asset_count: assetCount,
       total_likes: totalLikes
     },
+    activity_days,
+    streak_days,
+    badges,
     recent_devlogs: recentDevlogs,
     recent_assets: recentAssets
   });

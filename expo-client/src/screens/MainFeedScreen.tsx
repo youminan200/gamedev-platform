@@ -32,6 +32,7 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [liveToastNotif, setLiveToastNotif] = useState<any | null>(null);
   const [authorModalVisible, setAuthorModalVisible] = useState(false);
   const [authorModalProfile, setAuthorModalProfile] = useState<any>(null);
   const [authorModalLoading, setAuthorModalLoading] = useState(false);
@@ -807,6 +808,33 @@ public class EnemyFollowOptimized : MonoBehaviour
 
   useEffect(() => {
     loadNotifications();
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof EventSource === 'undefined') return;
+    const streamUrl = ApiClient.getNotificationStreamUrl();
+    if (!username || !streamUrl) return;
+    let es: EventSource | null = null;
+    let toastTimer: any = null;
+    try {
+      es = new EventSource(streamUrl);
+      es.onmessage = (evt) => {
+        try {
+          const payload = JSON.parse(evt.data);
+          if (payload.type === 'init' && Array.isArray(payload.items)) {
+            setNotifications(payload.items);
+            setUnreadCount(Number(payload.unread || 0));
+          } else if (payload.type === 'notification' && payload.item) {
+            setNotifications((prev) => [payload.item, ...prev]);
+            setUnreadCount((c) => c + 1);
+            setLiveToastNotif(payload.item);
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => setLiveToastNotif(null), 4500);
+          }
+        } catch {}
+      };
+    } catch {}
+    return () => {
+      clearTimeout(toastTimer);
+      if (es) es.close();
+    };
   }, [username]);
 
   const handleOpenNotifications = async () => {
@@ -6610,6 +6638,38 @@ public class EnemyFollowOptimized : MonoBehaviour
         onClose={() => setLaunchHubOpen(false)}
         username={username}
       />
+
+      {liveToastNotif && (
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => {
+            const n = liveToastNotif;
+            setLiveToastNotif(null);
+            handleNotificationClick(n);
+          }}
+          style={{
+            position: 'absolute',
+            top: 14,
+            right: 14,
+            zIndex: 99,
+            maxWidth: 340,
+            backgroundColor: '#161C26',
+            borderWidth: 1.5,
+            borderColor: '#00E5FF',
+            borderRadius: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            ...(Platform.OS === 'web' ? ({ boxShadow: '0 10px 26px rgba(0, 229, 255, 0.25)' } as any) : {}),
+          }}
+        >
+          <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace', marginBottom: 2 }}>
+            🔔 LIVE_NOTIFICATION (클릭하여 이동)
+          </Text>
+          <Text numberOfLines={2} style={{ fontSize: 12, fontWeight: '700', color: '#F1F5F9' }}>
+            {liveToastNotif.message}
+          </Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 };

@@ -89,6 +89,9 @@ export interface UserProfile {
     asset_count: number;
     total_likes: number;
   };
+  activity_days?: Array<{ date: string; count: number }>;
+  streak_days?: number;
+  badges?: Array<{ id: string; label: string; color: string }>;
   recent_devlogs: Array<{
     id: string;
     title: string;
