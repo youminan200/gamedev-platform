@@ -33,9 +33,30 @@ export default function App() {
   const [pendingAssetId, setPendingAssetId] = useState<string | null>(null);
   const [maintenanceMsg, setMaintenanceMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+  const [, setThemeTick] = useState(0);
   const [updatePopupVisible, setUpdatePopupVisible] = useState<boolean>(false);
   const [updatePopupTitle, setUpdatePopupTitle] = useState<string>("🎉 오늘의 업데이트 안내 (v1.3.0 대규모 업데이트)");
   const [updatePopupItems, setUpdatePopupItems] = useState<string[]>(["🎮 개발일지 [데모 게임 플레이하기] 직통 버튼 & 🤝 #팀원모집 전용 필터 추가","👤 작성자 닉네임 클릭 시 개발자 포트폴리오(Steam · GitHub · Itch.io) 팝업 열람","▶️ 개발일지 본문 유튜브(YouTube) 영상 바로 재생 & 💻 코드 블록 복사 기능 추가","🔥 인기 개발일지 TOP 3 배너 및 👁️ 실시간 조회수 · 📥 에셋 다운로드 수 집계 적용","⭐ 관심있는 개발일지/에셋 찜하기(북마크) 및 🔗 카카오톡/디스코드 공유 카드 지원"]);
+
+  useEffect(() => {
+    const syncWebBody = () => {
+      if (Platform.OS === 'web' && typeof document !== 'undefined' && document.body) {
+        document.body.style.backgroundColor = Theme.colors.background;
+        if (Theme.isDark) {
+          document.body.style.backgroundImage =
+            'linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px)';
+          document.body.style.backgroundSize = '32px 32px';
+        } else {
+          document.body.style.backgroundImage = 'none';
+        }
+      }
+    };
+    syncWebBody();
+    return Theme.subscribe(() => {
+      syncWebBody();
+      setThemeTick((t) => t + 1);
+    });
+  }, []);
 
   useEffect(() => {
     const checkStatus = async () => {
@@ -278,24 +299,25 @@ export default function App() {
   return (
     <SafeAreaProvider style={Platform.OS === 'web' ? { height: '100vh' as any, width: '100vw' as any, overflow: 'hidden' as any } : undefined}>
       <SafeAreaView style={{ flex: 1, backgroundColor: Theme.colors.background, height: Platform.OS === 'web' ? ('100vh' as any) : undefined, maxHeight: Platform.OS === 'web' ? ('100vh' as any) : undefined }}>
+        <StatusBar barStyle={Theme.isDark ? 'light-content' : 'dark-content'} backgroundColor={Theme.colors.background} />
         {maintenanceMsg && (
           <View style={{ backgroundColor: '#EF4444', paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center' }}>
             <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{maintenanceMsg}</Text>
           </View>
         )}
         {noticeMsg && !maintenanceMsg && (
-          <View style={{ backgroundColor: '#1A1D2B', borderBottomWidth: 2, borderBottomColor: '#3A415E', paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <Text numberOfLines={1} style={{ color: '#00E5FF', fontWeight: '800', fontSize: 11, fontFamily: 'monospace', flex: 1 }}>
+          <View style={{ backgroundColor: Theme.colors.surface, borderBottomWidth: 1, borderBottomColor: Theme.colors.border, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <Text numberOfLines={1} style={{ color: Theme.colors.accent, fontWeight: '800', fontSize: 11, fontFamily: 'monospace', flex: 1 }}>
               {'> SYS_NOTICE: ' + noticeMsg.replace(/^📢s*[공지]s*/, '')}
             </Text>
             <TouchableOpacity
               onPress={() => setUpdatePopupVisible(true)}
-              style={{ backgroundColor: '#FF4D6D', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4, borderWidth: 1, borderColor: '#11131C', flexShrink: 0 }}
+              style={{ backgroundColor: Theme.colors.primary, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, flexShrink: 0 }}
             >
               <Text numberOfLines={1} style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 10, fontFamily: 'monospace' }}>[PATCH_LOG]</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setNoticeMsg(null)} style={{ paddingHorizontal: 4, flexShrink: 0 }}>
-              <Text style={{ color: '#9BA3B8', fontWeight: '900', fontSize: 12, fontFamily: 'monospace' }}>[X]</Text>
+              <Text style={{ color: Theme.colors.textLight, fontWeight: '900', fontSize: 12, fontFamily: 'monospace' }}>[X]</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -311,18 +333,18 @@ export default function App() {
         )}
 
         <Modal visible={updatePopupVisible} animationType="fade" transparent onRequestClose={() => setUpdatePopupVisible(false)}>
-          <View style={{ flex: 1, backgroundColor: 'rgba(5, 6, 10, 0.82)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
-            <View style={{ width: '100%', maxWidth: 400, maxHeight: '82%', backgroundColor: '#1A1D2B', borderRadius: 6, borderWidth: 2, borderColor: '#FF4D6D', padding: 18 }}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(5, 7, 11, 0.84)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+            <View style={{ width: '100%', maxWidth: 400, maxHeight: '82%', backgroundColor: '#161C26', borderRadius: 12, borderWidth: 1.5, borderColor: '#FF6B2C', padding: 18 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <View style={{ backgroundColor: '#FF4D6D', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 3 }}>
-                  <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 10, fontFamily: 'monospace' }}>PATCH_NOTES // v1.5</Text>
+                <View style={{ backgroundColor: '#FF6B2C', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+                  <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 10, fontFamily: 'monospace' }}>ENGINE FORGE // PATCH_NOTES</Text>
                 </View>
                 <TouchableOpacity onPress={() => setUpdatePopupVisible(false)} style={{ padding: 4 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '900', color: '#9BA3B8', fontFamily: 'monospace' }}>[X]</Text>
+                  <Text style={{ fontSize: 14, fontWeight: '900', color: '#94A3B8', fontFamily: 'monospace' }}>[X]</Text>
                 </TouchableOpacity>
               </View>
 
-              <Text style={{ fontSize: 16, fontWeight: '800', color: '#F4F4F6', marginBottom: 6, lineHeight: 22 }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: '#F1F5F9', marginBottom: 6, lineHeight: 22 }}>
                 {updatePopupTitle}
               </Text>
 
@@ -331,16 +353,16 @@ export default function App() {
                   <View
                     key={idx}
                     style={{
-                      backgroundColor: '#11131C',
-                      borderWidth: 1.5,
-                      borderColor: '#3A415E',
-                      borderRadius: 4,
+                      backgroundColor: '#0B0F16',
+                      borderWidth: 1,
+                      borderColor: '#273244',
+                      borderRadius: 8,
                       paddingVertical: 9,
                       paddingHorizontal: 12,
                       marginBottom: 6,
                     }}
                   >
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#F4F4F6', lineHeight: 18 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#F1F5F9', lineHeight: 18 }}>
                       {item}
                     </Text>
                   </View>
@@ -349,9 +371,9 @@ export default function App() {
 
               <TouchableOpacity
                 onPress={() => setUpdatePopupVisible(false)}
-                style={{ paddingVertical: 11, borderRadius: 4, backgroundColor: '#FF4D6D', alignItems: 'center', borderWidth: 1.5, borderColor: '#11131C' }}
+                style={{ paddingVertical: 11, borderRadius: 8, backgroundColor: '#FF6B2C', alignItems: 'center' }}
               >
-                <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '900', color: '#FFFFFF', fontFamily: 'monospace' }}>[ ENTER_WORKSHOP // 닫기 ]</Text>
+                <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '900', color: '#FFFFFF', fontFamily: 'monospace' }}>[ ENTER_FORGE // 닫기 ]</Text>
               </TouchableOpacity>
             </View>
           </View>

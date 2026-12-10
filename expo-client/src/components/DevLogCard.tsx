@@ -68,32 +68,32 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
 
   return (
     <TouchableOpacity activeOpacity={0.88} onPress={onClick} style={styles.cardContainer}>
-      <NeumorphView radius={6} style={styles.card}>
+      <NeumorphView radius={12} style={styles.card}>
         {/* Top Cartridge Strip */}
-        <View style={[styles.cartridgeHeader, { backgroundColor: Theme.colors.pillBg, borderBottomColor: Theme.colors.border }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ backgroundColor: Theme.colors.primary, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
+        <View style={[styles.cartridgeHeader, { backgroundColor: Theme.colors.insetBg, borderBottomColor: Theme.colors.border }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <View style={{ backgroundColor: Theme.colors.primary, paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 6 }}>
               <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#FFF' }}>
                 {devLog.post_category || '개발일지'} #{devLog.id}
               </Text>
             </View>
             {Boolean(devLog.is_pinned) && (
-              <View style={{ backgroundColor: '#FFD166', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
+              <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 6 }}>
                 <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#11131C' }}>
                   ★ 추천
                 </Text>
               </View>
             )}
             {devLog.tags?.includes('쇼케이스') && (
-              <View style={{ backgroundColor: '#00E5FF', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
-                <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#11131C' }}>
+              <View style={{ backgroundColor: '#00E5FF', paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 6 }}>
+                <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#0B0F16' }}>
                   쇼케이스
                 </Text>
               </View>
             )}
             {devLog.series_title ? (
-              <View style={{ backgroundColor: '#1E1B4B', borderWidth: 1, borderColor: '#A855F7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
-                <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: '800', color: '#E9D5FF' }}>
+              <View style={{ backgroundColor: 'rgba(168, 85, 247, 0.18)', borderWidth: 1, borderColor: '#A855F7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: '800', color: Theme.isDark ? '#E9D5FF' : '#7E22CE' }}>
                   📚 {devLog.series_title}
                 </Text>
               </View>
@@ -108,7 +108,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
               }}
               style={[
                 styles.bookmarkBtn,
-                { borderColor: Theme.colors.border, backgroundColor: isBookmarked ? '#FFD166' : Theme.colors.surface }
+                { borderColor: isBookmarked ? '#F59E0B' : Theme.colors.border, backgroundColor: isBookmarked ? '#F59E0B' : Theme.colors.surface }
               ]}
             >
               <Text style={{ fontSize: 11, fontWeight: '700', color: isBookmarked ? '#11131C' : Theme.colors.textLight }}>
@@ -118,9 +118,9 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
           )}
         </View>
 
-        {/* Thumbnail or Dynamic Pixel Workshop Banner */}
+        {/* Thumbnail or Dynamic Engine Forge Banner */}
         {isLikelyRenderableImageUrl(devLog.image_url) && !imgError ? (
-          <View style={{ backgroundColor: Theme.colors.pillBg, borderBottomWidth: 1.5, borderBottomColor: Theme.colors.border }}>
+          <View style={{ backgroundColor: Theme.colors.insetBg, borderBottomWidth: 1, borderBottomColor: Theme.colors.border }}>
             <Image
               source={{ uri: devLog.image_url! }}
               style={styles.thumbnailImage}
@@ -132,9 +132,9 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
           const isUnreal = devLog.tags?.some(t => t.toLowerCase().includes('unreal'));
           const isGodot = devLog.tags?.some(t => t.toLowerCase().includes('godot'));
           const isShowcase = devLog.tags?.includes('쇼케이스') || Boolean(devLog.demo_url);
-          const bannerBg = '#141824';
-          const accentColor = isUnreal ? '#C084FC' : isGodot ? '#38BDF8' : isShowcase ? '#FB7185' : '#94A3B8';
-          const engineLabel = isUnreal ? 'Unreal 5' : isGodot ? 'Godot 4' : isShowcase ? 'Web Playable' : 'Unity';
+          const bannerBg = '#0B0F16';
+          const accentColor = isUnreal ? '#A855F7' : isGodot ? '#00E5FF' : isShowcase ? '#FF6B2C' : '#94A3B8';
+          const engineLabel = isUnreal ? 'UNREAL 5' : isGodot ? 'GODOT 4' : isShowcase ? 'WEB PLAYABLE' : 'UNITY 6';
           const previewText = devLog.code_snippet
             ? devLog.code_snippet.split('\n').slice(0, 2).join('\n')
             : (devLog.content ? devLog.content.replace(/```[\s\S]*?```/g, '').trim().slice(0, 100) : devLog.title);
@@ -367,10 +367,10 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
               }}
               style={{
                 marginTop: 10,
-                backgroundColor: '#1B2838',
+                backgroundColor: Theme.isDark ? '#0B1624' : '#1B2838',
                 borderWidth: 1.5,
-                borderColor: '#66C0F4',
-                borderRadius: 5,
+                borderColor: '#00E5FF',
+                borderRadius: 8,
                 paddingHorizontal: 11,
                 paddingVertical: 8,
                 flexDirection: 'row',
@@ -380,15 +380,15 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#66C0F4' }}>
+                <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#00E5FF' }}>
                   🎮 Steam 위시리스트 바로가기 (App #{devLog.steam_app_id})
                 </Text>
                 <Text style={{ fontSize: 10.5, color: '#C7D5E0', marginTop: 1 }}>
                   DevGround 전환 클릭 {wishlistClicks}회 · UTM 추적 연결됨
                 </Text>
               </View>
-              <View style={{ backgroundColor: '#66C0F4', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 4 }}>
-                <Text style={{ fontSize: 11, fontWeight: '900', color: '#11131C' }}>+ 찜하기 ↗</Text>
+              <View style={{ backgroundColor: '#00E5FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '900', color: '#0B0F16' }}>+ 찜하기 ↗</Text>
               </View>
             </TouchableOpacity>
           ) : null}
@@ -408,8 +408,8 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)', borderWidth: 1, borderColor: '#F59E0B', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
-                <Text style={{ fontSize: 10, fontWeight: '900', color: '#D97706' }}>
+              <View style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)', borderWidth: 1, borderColor: '#F59E0B', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                <Text style={{ fontSize: 10, fontWeight: '900', color: Theme.isDark ? '#FBBF24' : '#D97706' }}>
                   🏆 후원 서포터 {coffeeCount}명
                 </Text>
               </View>
@@ -426,15 +426,15 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
                 }
               }}
               style={{
-                backgroundColor: coffeeGifted ? '#10B981' : '#FEF3C7',
+                backgroundColor: coffeeGifted ? '#22C55E' : (Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7'),
                 borderWidth: 1,
-                borderColor: coffeeGifted ? '#059669' : '#F59E0B',
+                borderColor: coffeeGifted ? '#16A34A' : '#F59E0B',
                 paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 4,
+                paddingVertical: 5,
+                borderRadius: 6,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '800', color: coffeeGifted ? '#FFF' : '#92400E' }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: coffeeGifted ? '#FFF' : (Theme.isDark ? '#FCD34D' : '#92400E') }}>
                 {coffeeGifted ? '☕ 몬스터/커피 조공 완료 (+크레딧 등재)' : '☕ 커피·몬스터 조공 (1,000P)'}
               </Text>
             </TouchableOpacity>
@@ -458,19 +458,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderBottomWidth: 1.5,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
   },
   thumbnail: {
     height: 110,
     justifyContent: 'center',
     alignItems: 'center',
-    borderBottomWidth: 1.5,
+    borderBottomWidth: 1,
   },
   thumbnailImage: {
     width: '100%',
     height: 165,
-    borderBottomWidth: 1.5,
+    borderBottomWidth: 1,
   },
   thumbnailText: {
     fontWeight: '800',

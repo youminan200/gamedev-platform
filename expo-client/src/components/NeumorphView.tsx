@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, ViewStyle, StyleProp } from 'react-native';
+import { View, StyleSheet, ViewStyle, StyleProp, Platform } from 'react-native';
 import { Theme } from '../theme';
 
 interface Props {
@@ -8,7 +8,7 @@ interface Props {
   radius?: number;
 }
 
-export const NeumorphView: React.FC<Props> = ({ children, style, radius = 6 }) => {
+export const NeumorphView: React.FC<Props> = ({ children, style, radius = 12 }) => {
   const flatStyle = (StyleSheet.flatten(style) || {}) as any;
   const {
     padding,
@@ -27,7 +27,7 @@ export const NeumorphView: React.FC<Props> = ({ children, style, radius = 6 }) =
   } = flatStyle;
 
   const surfaceColor = backgroundColor || Theme.colors.surface;
-  const boxRadius = Math.min(radius, 8);
+  const boxRadius = Math.min(radius, 14);
 
   const innerContentStyle: ViewStyle = {
     borderRadius: Math.max(0, boxRadius - 2),
@@ -45,16 +45,26 @@ export const NeumorphView: React.FC<Props> = ({ children, style, radius = 6 }) =
     ...(gap !== undefined ? { gap } : {}),
   };
 
+  const webBevelStyle = Platform.OS === 'web'
+    ? ({
+        boxShadow: Theme.isDark
+          ? '-4px -4px 12px rgba(255, 255, 255, 0.03), 8px 8px 20px rgba(0, 0, 0, 0.58)'
+          : '0 4px 16px rgba(15, 23, 42, 0.08)',
+      } as any)
+    : {};
+
   return (
     <View
       style={[
-        styles.arcadeBox,
+        styles.forgeCard,
         {
           borderRadius: boxRadius,
           borderColor: Theme.colors.border,
           shadowColor: Theme.colors.shadowDark,
+          shadowOpacity: Theme.isDark ? 0.45 : 0.12,
           backgroundColor: surfaceColor,
         },
+        webBevelStyle,
         outerStyle,
       ]}
     >
@@ -66,11 +76,10 @@ export const NeumorphView: React.FC<Props> = ({ children, style, radius = 6 }) =
 };
 
 const styles = StyleSheet.create({
-  arcadeBox: {
-    borderWidth: 2,
-    shadowOffset: { width: 4, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
+  forgeCard: {
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
     elevation: 4,
   },
   content: {

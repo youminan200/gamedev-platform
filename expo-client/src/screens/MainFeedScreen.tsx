@@ -866,13 +866,42 @@ public class EnemyFollowOptimized : MonoBehaviour
     <View style={styles.headerContainer}>
       <View style={styles.masthead}>
         <View style={styles.mastheadTop}>
-          <View style={{ flexGrow: 1 }}>
-            <Text style={styles.wordmark}>DevGround</Text>
-            <Text style={styles.mastheadDescription}>인디 게임을 만들고, 나누고, 플레이하는 곳</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flexGrow: 1 }}>
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 11,
+                backgroundColor: Theme.colors.primary,
+                alignItems: 'center',
+                justifyContent: 'center',
+                ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 16px rgba(255, 107, 44, 0.42)' } as any) : {}),
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '900', fontFamily: 'monospace' }}>DG</Text>
+            </View>
+            <View style={{ flexShrink: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                <Text style={styles.wordmark}>DevGround</Text>
+                <View style={{ backgroundColor: Theme.isDark ? 'rgba(255, 107, 44, 0.16)' : '#FFEDD5', borderWidth: 1, borderColor: Theme.colors.primary, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '900', color: Theme.colors.primary, fontFamily: 'monospace' }}>ENGINE FORGE</Text>
+                </View>
+                <View style={{ backgroundColor: Theme.isDark ? 'rgba(34, 197, 94, 0.14)' : '#DCFCE7', borderWidth: 1, borderColor: Theme.colors.emerald, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: Theme.colors.emerald, fontFamily: 'monospace' }}>
+                    ● {serverHealth?.ok ? `ONLINE · ${serverHealth.latencyMs}ms` : '60 FPS'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.mastheadDescription}>인디 게임 개발자들의 개발일지 · 에셋 포지 · PlayLoop BaaS</Text>
+            </View>
           </View>
           <View style={styles.headerActions}>
-            <TouchableOpacity accessibilityRole="button" style={[styles.quietAction, { backgroundColor: '#1E1B4B', borderWidth: 1, borderColor: '#A855F7' }]} onPress={() => setPlayloopBaasOpen(true)}>
-              <Text style={[styles.quietActionText, { color: '#E9D5FF' }]}>☁️ PlayLoop BaaS</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.16)' : '#F3E8FF', borderColor: Theme.colors.violet }]}
+              onPress={() => setPlayloopBaasOpen(true)}
+            >
+              <Text style={[styles.quietActionText, { color: Theme.isDark ? '#E9D5FF' : '#7E22CE' }]}>☁️ PlayLoop BaaS</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" style={styles.quietAction} onPress={() => handleOpenDmModal()}>
               <Text style={styles.quietActionText}>💌 쪽지함</Text>
@@ -883,24 +912,30 @@ public class EnemyFollowOptimized : MonoBehaviour
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity accessibilityRole="button" style={styles.quietAction} onPress={handleToggleTheme}>
-              <Text style={styles.quietActionText}>{Theme.isDark ? '라이트 모드' : '다크 모드'}</Text>
+              <Text style={styles.quietActionText}>{Theme.isDark ? '☀️ 라이트' : '🌙 다크'}</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" style={styles.quietAction} onPress={handleShare}>
               <Text style={styles.quietActionText}>{copied ? '복사됨' : '공유'}</Text>
             </TouchableOpacity>
             {onAuthClick && (
-              <TouchableOpacity accessibilityRole="button" style={styles.quietAction} onPress={onAuthClick}>
-                <Text numberOfLines={1} style={styles.quietActionText}>{username ? `@${username.slice(0, 12)}` : '로그인'}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[styles.quietAction, username ? { borderColor: Theme.colors.primary } : undefined]}
+                onPress={onAuthClick}
+              >
+                <Text numberOfLines={1} style={[styles.quietActionText, username ? { color: Theme.colors.primary } : undefined]}>
+                  {username ? `@${username.slice(0, 12)}` : '로그인'}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
         </View>
         <View style={styles.sectionTabs}>
           {([
-            ['feed', '개발일지'],
-            ['showcase', '게임 쇼케이스'],
-            ['jam', '게임잼'],
-            ['tools', '개발 도구'],
+            ['feed', '🔥 개발일지'],
+            ['showcase', '🕹️ 쇼케이스'],
+            ['jam', '🏆 48H 게임잼'],
+            ['tools', '🧰 개발 도구'],
           ] as const).map(([section, label]) => (
             <TouchableOpacity key={section} accessibilityRole="button"
               accessibilityState={{ selected: activeSection === section }}
@@ -914,22 +949,22 @@ public class EnemyFollowOptimized : MonoBehaviour
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 14 }}
-          style={{ borderBottomWidth: 1, borderBottomColor: Theme.colors.border, backgroundColor: Theme.colors.surface }}
+          contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 11, gap: 14 }}
+          style={{ borderBottomWidth: 1, borderBottomColor: Theme.colors.border, backgroundColor: Theme.colors.surface, borderBottomLeftRadius: 10, borderBottomRightRadius: 10 }}
         >
           {[
-            { label: '도트공방', icon: '🎨', color: '#EEF2FF', border: '#6366F1', onPress: () => setPixelStudioOpen(true) },
-            { label: 'SFX/BGM', icon: '🎵', color: '#FDF2F8', border: '#EC4899', onPress: () => setBgmStudioOpen(true) },
-            { label: '게임잼', icon: '🏆', color: '#FEF3C7', border: '#F59E0B', onPress: () => setActiveSection('jam') },
-            { label: '쇼케이스', icon: '🕹️', color: '#ECFDF5', border: '#10B981', onPress: () => setActiveSection('showcase') },
-            { label: 'BaaS', icon: '☁️', color: '#E0F2FE', border: '#0EA5E9', onPress: () => setPlayloopBaasOpen(true) },
-            { label: '글쓰기', icon: '✏️', color: '#FFF1F2', border: '#F43F5E', onPress: onPostClick },
+            { label: '도트공방', icon: '🎨', darkColor: 'rgba(99, 102, 241, 0.18)', lightColor: '#EEF2FF', border: '#6366F1', onPress: () => setPixelStudioOpen(true) },
+            { label: 'SFX/BGM', icon: '🎵', darkColor: 'rgba(236, 72, 153, 0.18)', lightColor: '#FDF2F8', border: '#EC4899', onPress: () => setBgmStudioOpen(true) },
+            { label: '게임잼', icon: '🏆', darkColor: 'rgba(245, 158, 11, 0.18)', lightColor: '#FEF3C7', border: '#F59E0B', onPress: () => setActiveSection('jam') },
+            { label: '쇼케이스', icon: '🕹️', darkColor: 'rgba(34, 197, 94, 0.18)', lightColor: '#ECFDF5', border: '#22C55E', onPress: () => setActiveSection('showcase') },
+            { label: 'BaaS', icon: '☁️', darkColor: 'rgba(0, 229, 255, 0.16)', lightColor: '#E0F2FE', border: '#00E5FF', onPress: () => setPlayloopBaasOpen(true) },
+            { label: '글쓰기', icon: '✏️', darkColor: 'rgba(255, 107, 44, 0.2)', lightColor: '#FFF7ED', border: '#FF6B2C', onPress: onPostClick },
           ].map((item) => (
             <TouchableOpacity key={item.label} onPress={item.onPress} style={{ alignItems: 'center', gap: 5 }}>
-              <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: item.color, borderWidth: 1.5, borderColor: item.border, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: Theme.isDark ? item.darkColor : item.lightColor, borderWidth: 1.5, borderColor: item.border, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 20 }}>{item.icon}</Text>
               </View>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: Theme.colors.text }}>{item.label}</Text>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: Theme.colors.text }}>{item.label}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -1080,49 +1115,109 @@ public class EnemyFollowOptimized : MonoBehaviour
         <>
           <View style={styles.jamFeature}>
             <View style={{ flexGrow: 1 }}>
-              <Text style={styles.gameTitle}>개발 중인 게임을 공유해 보세요</Text>
+              <Text style={styles.gameTitle}>🔥 개발 중인 게임을 공유해 보세요</Text>
               <Text style={styles.mastheadDescription}>작업 화면을 올리고, 피드백을 받거나 함께 만들 팀원을 찾아보세요.</Text>
             </View>
             <View style={styles.headerActions}>
               <TouchableOpacity accessibilityRole="button" onPress={onPostClick} style={styles.playAction}>
-                <Text style={styles.playActionText}>개발일지 쓰기</Text>
+                <Text style={styles.playActionText}>+ 개발일지 쓰기</Text>
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" onPress={handleOpenTeamBoard} style={styles.quietAction}>
-                <Text style={styles.quietActionText}>팀원 모집 보기</Text>
+                <Text style={styles.quietActionText}>👥 팀원 모집 보기</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
                 onPress={() => setSteamGrowthOpen(true)}
-                style={[styles.quietAction, { backgroundColor: '#1B2838', borderWidth: 1, borderColor: '#66C0F4' }]}
+                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(0, 229, 255, 0.12)' : '#1B2838', borderColor: '#00E5FF' }]}
               >
-                <Text style={[styles.quietActionText, { color: '#66C0F4' }]}>📈 스팀 상점 진단</Text>
+                <Text style={[styles.quietActionText, { color: '#00E5FF' }]}>📈 스팀 상점 진단</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
                 onPress={() => setBetaHubOpen(true)}
-                style={[styles.quietAction, { backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#F59E0B' }]}
+                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(245, 158, 11, 0.14)' : '#FEF3C7', borderColor: '#F59E0B' }]}
               >
-                <Text style={[styles.quietActionText, { color: '#92400E' }]}>🔑 베타 키 테스트</Text>
+                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#FCD34D' : '#92400E' }]}>🔑 베타 키 테스트</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
                 onPress={() => setLaunchHubOpen(true)}
-                style={[styles.quietAction, { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#10B981' }]}
+                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(34, 197, 94, 0.14)' : '#ECFDF5', borderColor: '#22C55E' }]}
               >
-                <Text style={[styles.quietActionText, { color: '#047857' }]}>💼 수익·프레스킷·행사</Text>
+                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#4ADE80' : '#047857' }]}>💼 수익·프레스킷·행사</Text>
               </TouchableOpacity>
             </View>
           </View>
-          <View style={styles.jamFeature}>
+          <View style={[styles.jamFeature, { borderColor: Theme.isDark ? 'rgba(255, 107, 44, 0.45)' : Theme.colors.border }]}>
             <View style={{ flexGrow: 1 }}>
-              <Text style={styles.gameMeta}>이번 주 게임잼</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ backgroundColor: 'rgba(255, 107, 44, 0.18)', borderWidth: 1, borderColor: Theme.colors.primary, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '900', color: Theme.colors.primary, fontFamily: 'monospace' }}>⏱️ 48H LIVE JAM</Text>
+                </View>
+                <Text style={styles.gameMeta}>이번 주 게임잼</Text>
+              </View>
               <Text style={[styles.gameTitle, { marginTop: 4 }]}>던전 속 수상한 자판기</Text>
-              <Text style={styles.mastheadDescription}>개발일지에 게임잼 태그를 붙여 참여하세요.</Text>
+              <Text style={styles.mastheadDescription}>개발일지에 게임잼 태그를 붙여 참여하거나 게임잼 아레나에 출품하세요.</Text>
             </View>
-            <TouchableOpacity accessibilityRole="button"
-              onPress={() => handleTagClick('게임잼')} style={styles.quietAction}>
-              <Text style={styles.quietActionText}>{selectedTag === '게임잼' ? '전체 글 보기' : '출품작 보기 →'}</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              <TouchableOpacity accessibilityRole="button"
+                onPress={() => setActiveSection('jam')} style={styles.playAction}>
+                <Text style={styles.playActionText}>🏆 아레나 입장</Text>
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button"
+                onPress={() => handleTagClick('게임잼')} style={styles.quietAction}>
+                <Text style={styles.quietActionText}>{selectedTag === '게임잼' ? '전체 글 보기' : '출품작 필터 →'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* ● LIVE DEV CHAT // 실시간 개발자 펄스 */}
+          <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 12, padding: 12, marginBottom: 14, gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ fontSize: 12, fontWeight: '900', color: Theme.colors.primary, fontFamily: 'monospace' }}>
+                ● LIVE_DEV_CHAT // 한줄 개발 현황 톡
+              </Text>
+              <Text style={{ fontSize: 10.5, fontWeight: '700', color: Theme.colors.emerald, fontFamily: 'monospace' }}>
+                REALTIME PULSE
+              </Text>
+            </View>
+            <View style={{ backgroundColor: Theme.colors.insetBg, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, gap: 4 }}>
+              {(shouts.length > 0 ? shouts.slice(0, 3) : [
+                { id: 'seed-1', nickname: 'ShaderWizard', message: 'Unity 6 ObjectPool GC Alloc 0B 튜닝 완료!' },
+                { id: 'seed-2', nickname: 'PixelKnight', message: '보스 2페이즈 패링 히트스톱 테스트 중입니다 🔥' },
+              ]).map((s: any) => (
+                <Text key={s.id} numberOfLines={1} style={{ fontSize: 11.5, color: Theme.colors.text, fontFamily: 'monospace' }}>
+                  <Text style={{ fontWeight: '900', color: Theme.colors.accent }}>@{s.nickname}: </Text>
+                  {s.message}
+                </Text>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TextInput
+                style={{ flex: 1, backgroundColor: Theme.colors.insetBg, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12, color: Theme.colors.text, fontFamily: 'monospace' }}
+                placeholder="> 지금 만들고 있는 기능이나 한줄 공유..."
+                placeholderTextColor={Theme.colors.textLight}
+                value={shoutText}
+                onChangeText={setShoutText}
+              />
+              <TouchableOpacity
+                disabled={sendingShout}
+                onPress={async () => {
+                  if (!shoutText.trim()) return;
+                  try {
+                    setSendingShout(true);
+                    const list = await ApiClient.postShoutbox(username || 'INDIE_DEV', shoutText.trim());
+                    if (list.length > 0) setShouts(list);
+                    setShoutText('');
+                  } catch {} finally {
+                    setSendingShout(false);
+                  }
+                }}
+                style={{ backgroundColor: Theme.colors.primary, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 8 }}
+              >
+                <Text style={{ color: '#FFF', fontSize: 11.5, fontWeight: '900', fontFamily: 'monospace' }}>전송</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {Platform.OS === 'web' && (
@@ -1154,15 +1249,17 @@ public class EnemyFollowOptimized : MonoBehaviour
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View
                       style={{
-                        backgroundColor: serverHealth?.ok ? '#ECFDF5' : '#FEF3C7',
+                        backgroundColor: serverHealth?.ok
+                          ? (Theme.isDark ? 'rgba(34, 197, 94, 0.14)' : '#ECFDF5')
+                          : (Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7'),
                         borderWidth: 1,
-                        borderColor: serverHealth?.ok ? '#A7F3D0' : '#FCD34D',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
+                        borderColor: serverHealth?.ok ? '#22C55E' : '#F59E0B',
+                        paddingHorizontal: 8,
+                        paddingVertical: 2.5,
                         borderRadius: 999,
                       }}
                     >
-                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: serverHealth?.ok ? '#047857' : '#92400E' }}>
+                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: serverHealth?.ok ? (Theme.isDark ? '#4ADE80' : '#047857') : (Theme.isDark ? '#FCD34D' : '#92400E') }}>
                         {serverHealth?.ok ? `🟢 24시간 서버 정상 (${serverHealth.latencyMs}ms)` : '🟡 서버 연결 확인 중'}
                       </Text>
                     </View>
@@ -1175,7 +1272,7 @@ public class EnemyFollowOptimized : MonoBehaviour
                         borderColor: Theme.colors.border,
                         paddingHorizontal: 8,
                         paddingVertical: 3,
-                        borderRadius: 4,
+                        borderRadius: 6,
                       }}
                     >
                       <Text style={{ fontSize: 10.5, fontWeight: '700', color: Theme.colors.primary }}>
@@ -1192,15 +1289,15 @@ public class EnemyFollowOptimized : MonoBehaviour
                         key={genre}
                         onPress={() => setSteamGenreFilter(genre)}
                         style={{
-                          backgroundColor: active ? '#1B2838' : Theme.colors.surface,
+                          backgroundColor: active ? (Theme.isDark ? 'rgba(0, 229, 255, 0.16)' : '#1B2838') : Theme.colors.surface,
                           borderWidth: 1,
-                          borderColor: active ? '#66C0F4' : Theme.colors.border,
-                          paddingHorizontal: 9,
+                          borderColor: active ? '#00E5FF' : Theme.colors.border,
+                          paddingHorizontal: 10,
                           paddingVertical: 4,
-                          borderRadius: 4,
+                          borderRadius: 8,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#66C0F4' : Theme.colors.textLight }}>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#00E5FF' : Theme.colors.textLight }}>
                           {genre}
                         </Text>
                       </TouchableOpacity>
@@ -1208,7 +1305,7 @@ public class EnemyFollowOptimized : MonoBehaviour
                   })}
                 </ScrollView>
                 {filteredSteam.length === 0 ? (
-                  <View style={{ padding: 14, backgroundColor: Theme.colors.surface, borderRadius: 6, borderWidth: 1, borderColor: Theme.colors.border }}>
+                  <View style={{ padding: 14, backgroundColor: Theme.colors.surface, borderRadius: 10, borderWidth: 1, borderColor: Theme.colors.border }}>
                     <Text style={{ fontSize: 12, color: Theme.colors.textLight }}>
                       선택한 장르({steamGenreFilter})에 해당하는 출시 예정작이 없습니다. [전체]를 눌러 보세요.
                     </Text>
@@ -1221,23 +1318,23 @@ public class EnemyFollowOptimized : MonoBehaviour
                         activeOpacity={0.86}
                         onPress={() => game.steamUrl && Linking.openURL(game.steamUrl).catch(() => {})}
                         style={{
-                          width: 220,
+                          width: 224,
                           backgroundColor: Theme.colors.surface,
-                          borderWidth: 1.5,
+                          borderWidth: 1,
                           borderColor: Theme.colors.border,
-                          borderRadius: 6,
+                          borderRadius: 10,
                           overflow: 'hidden',
                         }}
                       >
                         <Image
                           source={{ uri: game.screenshotUrl || game.headerImage }}
-                          style={{ width: '100%', height: 112, backgroundColor: '#141824' }}
+                          style={{ width: '100%', height: 114, backgroundColor: '#0B0F16' }}
                           resizeMode="cover"
                         />
-                        <View style={{ padding: 9 }}>
+                        <View style={{ padding: 10 }}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                            <View style={{ backgroundColor: '#1B2838', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
-                              <Text style={{ fontSize: 10, fontWeight: '800', color: '#66C0F4' }}>
+                            <View style={{ backgroundColor: '#0B1624', borderWidth: 1, borderColor: '#00E5FF', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: '#00E5FF' }}>
                                 Steam 공식
                               </Text>
                             </View>
@@ -6352,31 +6449,31 @@ public class EnemyFollowOptimized : MonoBehaviour
 };
 
 const styles = StyleSheet.create({
-  masthead: { marginBottom: 24 },
-  mastheadTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, paddingTop: 12, paddingBottom: 18 },
-  wordmark: { fontSize: 30, fontWeight: '800', letterSpacing: -1.2, color: Theme.colors.text },
-  mastheadDescription: { fontSize: 13, color: Theme.colors.textLight, lineHeight: 20, marginTop: 3 },
+  masthead: { marginBottom: 20 },
+  mastheadTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, paddingTop: 10, paddingBottom: 16 },
+  wordmark: { fontSize: 26, fontWeight: '900', letterSpacing: -0.8, color: Theme.colors.text },
+  mastheadDescription: { fontSize: 12.5, color: Theme.colors.textLight, lineHeight: 19, marginTop: 3 },
   headerActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  quietAction: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 5 },
-  quietActionText: { fontSize: 12, fontWeight: '600', color: Theme.colors.text },
+  quietAction: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: Theme.colors.pillBg, borderWidth: 1, borderColor: Theme.colors.border },
+  quietActionText: { fontSize: 12, fontWeight: '700', color: Theme.colors.text },
   sectionTabs: { flexDirection: 'row', gap: 18, borderBottomWidth: 1, borderColor: Theme.colors.border },
-  sectionTab: { paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  sectionTabActive: { borderBottomColor: Theme.colors.text },
-  sectionTabText: { fontSize: 13, fontWeight: '600', color: Theme.colors.textLight },
-  sectionTabTextActive: { color: Theme.colors.text, fontWeight: '800' },
-  jamFeature: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 16, marginBottom: 14 },
+  sectionTab: { paddingVertical: 11, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  sectionTabActive: { borderBottomColor: Theme.colors.primary },
+  sectionTabText: { fontSize: 13, fontWeight: '700', color: Theme.colors.textLight },
+  sectionTabTextActive: { color: Theme.colors.primary, fontWeight: '800' },
+  jamFeature: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 12, padding: 15, marginBottom: 14 },
   showcaseHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 16 },
-  showcaseTitle: { fontSize: 23, fontWeight: '800', color: Theme.colors.text },
+  showcaseTitle: { fontSize: 22, fontWeight: '800', color: Theme.colors.text },
   showcaseEmpty: { color: Theme.colors.textLight, paddingVertical: 22 },
   showcaseGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 20 },
-  showcaseCard: { flexBasis: 230, flexGrow: 1, minWidth: 0, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, backgroundColor: Theme.colors.surface, overflow: 'hidden' },
+  showcaseCard: { flexBasis: 230, flexGrow: 1, minWidth: 0, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 12, backgroundColor: Theme.colors.surface, overflow: 'hidden' },
   gameCover: { width: '100%', aspectRatio: 16 / 9, backgroundColor: Theme.colors.pillBg },
   gameBody: { padding: 14, flexGrow: 1 },
-  gameTitle: { fontSize: 17, fontWeight: '800', color: Theme.colors.text },
+  gameTitle: { fontSize: 16.5, fontWeight: '800', color: Theme.colors.text },
   gameMeta: { fontSize: 12, color: Theme.colors.textLight, marginTop: 4 },
   gameDescription: { fontSize: 13, lineHeight: 19, color: Theme.colors.textLight, marginTop: 9 },
-  playAction: { backgroundColor: Theme.colors.text, borderRadius: 5, paddingHorizontal: 12, paddingVertical: 8 },
-  playActionText: { fontSize: 12, fontWeight: '700', color: Theme.colors.background },
+  playAction: { backgroundColor: Theme.colors.primary, borderRadius: 8, paddingHorizontal: 13, paddingVertical: 8 },
+  playActionText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
 
   container: {
     flex: 1,

@@ -358,7 +358,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
 
     return (
       <TouchableOpacity activeOpacity={0.9} style={styles.cardWrapper} onPress={() => openDetail(item)}>
-        <NeumorphView radius={6} style={styles.card}>
+        <NeumorphView radius={12} style={styles.card}>
           {item.image_url ? (
             <View style={{ position: 'relative' }}>
               <Image
@@ -410,14 +410,14 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                 />
               )}
               {item.category === '2D' && (
-                <View style={{ backgroundColor: '#0F172A', borderBottomWidth: 1, borderBottomColor: Theme.colors.border, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <View style={{ backgroundColor: '#0B0F16', borderBottomWidth: 1, borderBottomColor: Theme.colors.border, paddingHorizontal: 10, paddingVertical: 7, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                     <TouchableOpacity
                       onPress={(e: any) => {
                         e?.stopPropagation?.();
                         setAnimPlayingMap((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
                       }}
-                      style={{ backgroundColor: animPlayingMap[item.id] ? '#10B981' : '#334155', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4 }}
+                      style={{ backgroundColor: animPlayingMap[item.id] ? '#22C55E' : '#1E2634', paddingHorizontal: 8, paddingVertical: 3.5, borderRadius: 6 }}
                     >
                       <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#FFF', fontFamily: 'monospace' }}>
                         {animPlayingMap[item.id] ? `⏸ FRAME ${animTick + 1}/4` : '▶ 스프라이트 모션 재생'}
@@ -433,7 +433,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                             setAnimMotionMap((prev) => ({ ...prev, [item.id]: m }));
                             setAnimPlayingMap((prev) => ({ ...prev, [item.id]: true }));
                           }}
-                          style={{ backgroundColor: activeM ? '#6366F1' : '#1E293B', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}
+                          style={{ backgroundColor: activeM ? '#FF6B2C' : '#1E2634', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
                         >
                           <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#FFF', fontFamily: 'monospace' }}>{m}</Text>
                         </TouchableOpacity>
@@ -447,7 +447,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                         setOnionSkinMap((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
                         setAnimPlayingMap((prev) => ({ ...prev, [item.id]: true }));
                       }}
-                      style={{ backgroundColor: onionSkinMap[item.id] ? '#A855F7' : '#1E293B', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 3 }}
+                      style={{ backgroundColor: onionSkinMap[item.id] ? '#A855F7' : '#1E2634', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
                     >
                       <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#FFF' }}>🧅 어니언스킨</Text>
                     </TouchableOpacity>
@@ -456,9 +456,9 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                         e?.stopPropagation?.();
                         setAnimFps((f) => (f === 8 ? 12 : f === 12 ? 16 : 8));
                       }}
-                      style={{ backgroundColor: '#1E293B', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}
+                      style={{ backgroundColor: '#1E2634', borderWidth: 1, borderColor: '#273244', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 }}
                     >
-                      <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#38BDF8', fontFamily: 'monospace' }}>{animFps} FPS</Text>
+                      <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#00E5FF', fontFamily: 'monospace' }}>{animFps} FPS</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -497,9 +497,9 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
           <Text style={styles.assetDesc}>{item.description || 'No description provided.'}</Text>
 
           {(item.category === 'Code' || Boolean((item as any).code_snippet)) && (
-            <View style={{ backgroundColor: '#090B10', borderWidth: 1.5, borderColor: Theme.colors.border, borderRadius: 6, padding: 12, marginBottom: 12 }}>
+            <View style={{ backgroundColor: '#0B0F16', borderWidth: 1, borderColor: '#273244', borderRadius: 10, padding: 12, marginBottom: 12 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <Text style={{ color: '#00E5FF', fontSize: 11, fontWeight: '900', fontFamily: 'monospace' }}>// C# & SHADER SNIPPET</Text>
+                <Text style={{ color: '#00E5FF', fontSize: 11, fontWeight: '900', fontFamily: 'monospace' }}>// C# &amp; SHADER SNIPPET</Text>
                 <TouchableOpacity
                   onPress={(e: any) => {
                     e?.stopPropagation?.();
@@ -508,14 +508,14 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                     setCopiedSnippetId(item.id);
                     setTimeout(() => setCopiedSnippetId(null), 2000);
                   }}
-                  style={{ backgroundColor: copiedSnippetId === item.id ? '#10B981' : Theme.colors.pillBg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 4 }}
+                  style={{ backgroundColor: copiedSnippetId === item.id ? '#22C55E' : '#1E2634', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 }}
                 >
                   <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800', fontFamily: 'monospace' }}>
                     {copiedSnippetId === item.id ? '[COPIED!]' : '[COPY_CODE]'}
                   </Text>
                 </TouchableOpacity>
               </View>
-              <Text numberOfLines={6} style={{ color: '#E2E8F0', fontSize: 11, fontFamily: 'monospace', lineHeight: 16 }}>
+              <Text numberOfLines={6} style={{ color: '#E2E8F0', fontSize: 11.5, fontFamily: 'monospace', lineHeight: 17 }}>
                 {(item as any).code_snippet || 'using UnityEngine;\n// 클릭하여 전체 스크립트 및 다운로드 링크를 확인하세요.'}
               </Text>
             </View>
@@ -526,7 +526,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                 e?.stopPropagation?.();
                 playAudioPreview(item);
               }}
-              style={{ backgroundColor: Theme.colors.pillBg, borderWidth: 1.5, borderColor: '#00E5FF', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 4, marginBottom: 12, alignItems: 'center' }}
+              style={{ backgroundColor: Theme.colors.pillBg, borderWidth: 1.5, borderColor: '#00E5FF', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, marginBottom: 12, alignItems: 'center' }}
             >
               <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
                 {playingAudioId === item.id ? '🔊 PLAYING_SFX...' : '▶ PREVIEW_8BIT_SFX (미리듣기)'}
@@ -536,23 +536,23 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
           {/* 🔀 Feature 2: 1-Click Asset Remix Genealogy Tree (리믹스 계보 트리) */}
           <View
             style={{
-              backgroundColor: 'rgba(139, 92, 246, 0.08)',
+              backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.12)' : 'rgba(139, 92, 246, 0.08)',
               borderWidth: 1,
-              borderColor: 'rgba(139, 92, 246, 0.35)',
-              borderRadius: 6,
-              padding: 8,
+              borderColor: 'rgba(168, 85, 247, 0.42)',
+              borderRadius: 10,
+              padding: 10,
               marginBottom: 10,
             }}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#C084FC', fontFamily: 'monospace' }}>
+              <Text style={{ fontSize: 10.5, fontWeight: '900', color: Theme.isDark ? '#D8B4FE' : '#7E22CE', fontFamily: 'monospace' }}>
                 🔀 리믹스 계보 트리 (REMIX GENEALOGY)
               </Text>
-              <Text style={{ fontSize: 10, fontWeight: '700', color: '#94A3B8' }}>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: Theme.colors.textLight }}>
                 파생 리믹스 {Math.max(2, ((item.downloads ?? 1) % 6) + 2)}건
               </Text>
             </View>
-            <Text style={{ fontSize: 11, color: '#E2E8F0', lineHeight: 16 }}>
+            <Text style={{ fontSize: 11, color: Theme.colors.text, lineHeight: 16 }}>
               {item.title.includes('[리믹스]') || item.description?.includes('원작자')
                 ? `👑 원작 @pixel_master ➔ ↳ @${item.author} 파생 리믹스 (원작 크레딧 자동 연결)`
                 : `👑 [ORIGINAL] @${item.author} ➔ ↳ 파생 리믹스 포크 허용 (CC-BY 자동 크레딧)`}
@@ -627,18 +627,18 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.headerTitle}>ASSET_VAULT // 무료 에셋 창고</Text>
-          <Text style={{ fontSize: 11.5, color: Theme.colors.textLight, marginTop: 2 }}>
-            2D 도트 스프라이트 · 3D 모델 · 8비트 효과음 · C# 스크립트 무료 공유소
+          <Text style={styles.headerTitle}>🧊 ASSET_FORGE // 무료 에셋 포지</Text>
+          <Text style={{ fontSize: 11.5, color: Theme.colors.textLight, marginTop: 3 }}>
+            2D 도트 스프라이트 · 3D 모델 · 8비트 효과음 · C# / 셰이더 스크립트 무료 공유소
           </Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {Platform.OS === 'web' && (
             <TouchableOpacity
-              style={[styles.uploadButton, { backgroundColor: '#FFD166', borderColor: '#11131C' }]}
+              style={[styles.uploadButton, { backgroundColor: Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7', borderColor: '#F59E0B' }]}
               onPress={() => setPixelModalVisible(true)}
             >
-              <Text style={[styles.uploadButtonText, { color: '#11131C' }]}>🎨 도트 찍기</Text>
+              <Text style={[styles.uploadButtonText, { color: Theme.isDark ? '#FCD34D' : '#92400E' }]}>🎨 도트 찍기</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
@@ -651,14 +651,14 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
               setModalVisible(true);
             }}
           >
-            <Text style={styles.uploadButtonText}>[+ 에셋 등록]</Text>
+            <Text style={styles.uploadButtonText}>+ 에셋 등록</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {/* Search Input */}
       <View style={styles.searchContainer}>
-        <NeumorphView radius={6} style={styles.searchBox}>
+        <NeumorphView radius={10} style={styles.searchBox}>
           <TextInput
             style={styles.searchInput}
             placeholder="> SEARCH_ASSETS (2D, 3D, Audio, C# 스크립트 검색...)"
@@ -973,24 +973,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     marginBottom: 12, flexWrap: 'wrap', gap: 8,
     backgroundColor: Theme.colors.surface,
-    borderWidth: 2, borderColor: Theme.colors.border,
-    borderRadius: 6, padding: 12,
+    borderWidth: 1, borderColor: Theme.colors.border,
+    borderRadius: 12, padding: 14,
   },
-  headerTitle: { fontSize: 16, fontWeight: '900', color: '#FFD166', fontFamily: 'monospace' },
-  uploadButton: { backgroundColor: Theme.colors.primary, borderWidth: 1.5, borderColor: Theme.colors.border, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 4 },
+  headerTitle: { fontSize: 16, fontWeight: '900', color: Theme.colors.primary, fontFamily: 'monospace' },
+  uploadButton: { backgroundColor: Theme.colors.primary, borderWidth: 1, borderColor: Theme.colors.primary, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8 },
   uploadButtonText: { color: '#FFF', fontWeight: '900', fontSize: 11.5, fontFamily: 'monospace' },
   searchContainer: { marginBottom: 10 },
   searchBox: { width: '100%' },
   searchInput: { paddingHorizontal: 14, paddingVertical: 10, fontSize: 13, color: Theme.colors.text, fontFamily: 'monospace' },
   categoryRow: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: 4, gap: 6 },
-  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 4, borderWidth: 1.5, borderColor: Theme.colors.border, backgroundColor: Theme.colors.pillBg },
+  pill: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: Theme.colors.border, backgroundColor: Theme.colors.pillBg },
   activePill: { backgroundColor: Theme.colors.primary, borderColor: Theme.colors.primary },
   pillText: { fontSize: 11.5, color: Theme.colors.textLight, fontWeight: '800', fontFamily: 'monospace' },
   activePillText: { color: '#FFF', fontWeight: '900' },
   listContent: { paddingBottom: 110 },
   cardWrapper: { paddingHorizontal: 16, marginBottom: 16 },
   card: { padding: 14, width: '100%', overflow: 'hidden' },
-  assetBannerImage: { width: '100%', height: 150, borderRadius: 4, marginBottom: 10, backgroundColor: Theme.colors.pillBg },
+  assetBannerImage: { width: '100%', height: 150, borderRadius: 8, marginBottom: 10, backgroundColor: Theme.colors.insetBg },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 },
   categoryBadge: { backgroundColor: Theme.colors.pillBg, borderWidth: 1, borderColor: Theme.colors.border, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4 },
   categoryBadgeText: { fontSize: 11, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' },
