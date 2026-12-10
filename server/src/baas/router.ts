@@ -6,6 +6,9 @@ import { PrismaClient } from '@prisma/client';
 
 export const prisma = new PrismaClient();
 const sqliteDb = new Database('database.sqlite');
+sqliteDb.pragma('journal_mode = WAL');
+sqliteDb.pragma('synchronous = NORMAL');
+sqliteDb.pragma('busy_timeout = 5000');
 const JWT_SECRET = process.env.JWT_SECRET || 'devground_super_secret';
 const router = Router();
 

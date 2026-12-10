@@ -6,7 +6,7 @@ import axios from 'axios';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
-import baasRouter from './baas/router';
+import baasRouter, { prisma } from './baas/router';
 
 dotenv.config();
 
@@ -21,8 +21,39 @@ app.use(cors());
 app.use(express.json({ limit: '8mb' }));
 app.use('/uploads', express.static(UPLOAD_DIR));
 
-// Initialize SQLite Database
-const db = new Database('database.sqlite', { verbose: console.log });
+// Initialize SQLite Database (WAL mode + busy timeout for 24/7 concurrency)
+const db = new Database('database.sqlite', {
+  verbose: process.env.NODE_ENV !== 'production' ? console.log : undefined,
+});
+db.pragma('journal_mode = WAL');
+db.pragma('synchronous = NORMAL');
+db.pragma('busy_timeout = 5000');
+
+const handleHealthCheck = (_req: express.Request, res: express.Response) => {
+  try {
+    db.prepare('SELECT 1 AS ok').get();
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      ok: true,
+      status: 'up',
+      service: 'devground-api',
+      uptimeSec: Math.round(process.uptime()),
+      memoryMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+      serverTime: Date.now(),
+    });
+  } catch (err: any) {
+    res.status(503).json({
+      ok: false,
+      status: 'degraded',
+      service: 'devground-api',
+      error: err?.message || 'database unavailable',
+    });
+  }
+};
+
+app.get('/health', handleHealthCheck);
+app.get('/api/health', handleHealthCheck);
+app.get('/', handleHealthCheck);
 
 // Create Tables
 db.exec(`
@@ -2450,6 +2481,39 @@ app.get('/api/auth/naver/callback', async (req: any, res: any) => {
 // PlayLoop 마이크로 BaaS (Prisma + PostgreSQL)
 app.use('/api/baas', baasRouter);
 
-app.listen(port as number, '0.0.0.0', () => {
+// Global Express JSON error handler to keep 24/7 server alive on unexpected route errors
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('[DevGround Express Error]', err?.stack || err?.message || err);
+  if (res.headersSent) return;
+  res.status(err?.status || 500).json({
+    error: err?.message || 'Internal server error',
+  });
+});
+
+const server = app.listen(Number(port), '0.0.0.0', () => {
   console.log(`DevGround API server running at http://0.0.0.0:${port}`);
 });
+
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
+process.on('uncaughtException', (err) => {
+  console.error('[DevGround uncaughtException]', err);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[DevGround unhandledRejection]', reason);
+});
+
+const gracefulShutdown = async (signal: string) => {
+  console.log(`[DevGround] Received ${signal}, shutting down cleanly...`);
+  server.close(async () => {
+    try { db.close(); } catch {}
+    try { await prisma.$disconnect(); } catch {}
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 5000).unref();
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

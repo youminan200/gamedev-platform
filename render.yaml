@@ -4,6 +4,8 @@ services:
     env: node
     plan: free
     rootDir: server
+    healthCheckPath: /api/health
+    autoDeploy: true
     buildCommand: npm install && npm run build
     startCommand: npm run start
     envVars:

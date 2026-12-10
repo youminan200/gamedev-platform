@@ -29,8 +29,63 @@ const setStorageItem = (key: string, value: string | null) => {
 
 let authToken: string | null = getStorageItem(TOKEN_KEY);
 let savedUsername: string | null = getStorageItem(USERNAME_KEY);
+let warmUpPromise: Promise<void> | null = null;
+
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const fetchWithRetry = async (
+  url: string,
+  init: RequestInit = {},
+  maxRetries = 2,
+  timeoutMs = 25000
+): Promise<Response> => {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal: init.signal ?? controller?.signal,
+      });
+      if (RETRYABLE_STATUSES.has(response.status) && attempt < maxRetries) {
+        await sleep(attempt === 0 ? 1000 : 2500);
+        continue;
+      }
+      return response;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        await sleep(attempt === 0 ? 1000 : 2500);
+        continue;
+      }
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Network request failed');
+};
 
 export const ApiClient = {
+  checkHealth: async (): Promise<boolean> => {
+    try {
+      const res = await fetchWithRetry(`${BASE_URL}/health`, { method: 'GET' }, 1, 15000);
+      if (res.ok) return true;
+      const fallback = await fetchWithRetry(`${BASE_URL}/stats`, { method: 'GET' }, 0, 10000);
+      return fallback.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  warmUpServer: (): Promise<void> => {
+    if (!warmUpPromise) {
+      warmUpPromise = ApiClient.checkHealth().then(() => undefined).catch(() => undefined);
+    }
+    return warmUpPromise;
+  },
   setToken: (token: string | null) => {
     authToken = token;
     setStorageItem(TOKEN_KEY, token);
@@ -79,7 +134,7 @@ export const ApiClient = {
   },
 
   login: async (username: string, password: string):Promise<any> => {
-    const response = await fetch(`${BASE_URL}/login`, {
+    const response = await fetchWithRetry(`${BASE_URL}/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password })
@@ -94,7 +149,7 @@ export const ApiClient = {
   },
 
   signup: async (username: string, password: string):Promise<any> => {
-    const response = await fetch(`${BASE_URL}/signup`, {
+    const response = await fetchWithRetry(`${BASE_URL}/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password })
@@ -109,7 +164,7 @@ export const ApiClient = {
   },
 
   loginWithKakao: async (accessToken: string): Promise<any> => {
-    const response = await fetch(`${BASE_URL}/auth/kakao`, {
+    const response = await fetchWithRetry(`${BASE_URL}/auth/kakao`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ accessToken })
@@ -130,13 +185,13 @@ export const ApiClient = {
     if (tag) params.append('tag', tag);
     const queryString = params.toString() ? `?${params.toString()}` : '';
 
-    const response = await fetch(`${BASE_URL}/devlogs${queryString}`, { headers: ApiClient.getHeaders() });
+    const response = await fetchWithRetry(`${BASE_URL}/devlogs${queryString}`, { headers: ApiClient.getHeaders() });
     if (!response.ok) throw new Error('Failed to fetch devlogs');
     return response.json();
   },
 
   getDevLogDetails: async (id: string): Promise<any> => {
-    const response = await fetch(`${BASE_URL}/devlogs/${id}`, { headers: ApiClient.getHeaders() });
+    const response = await fetchWithRetry(`${BASE_URL}/devlogs/${id}`, { headers: ApiClient.getHeaders() });
     if (!response.ok) throw new Error('Failed to fetch devlog details');
     return response.json();
   },
@@ -205,13 +260,13 @@ export const ApiClient = {
     if (search) params.append('search', search);
     const queryString = params.toString() ? `?${params.toString()}` : '';
 
-    const response = await fetch(`${BASE_URL}/assets${queryString}`, { headers: ApiClient.getHeaders() });
+    const response = await fetchWithRetry(`${BASE_URL}/assets${queryString}`, { headers: ApiClient.getHeaders() });
     if (!response.ok) throw new Error('Failed to fetch assets');
     return response.json();
   },
 
   getAssetDetails: async (id: string): Promise<any> => {
-    const response = await fetch(`${BASE_URL}/assets/${id}`, { headers: ApiClient.getHeaders() });
+    const response = await fetchWithRetry(`${BASE_URL}/assets/${id}`, { headers: ApiClient.getHeaders() });
     if (!response.ok) throw new Error('Failed to fetch asset details');
     return response.json();
   },
@@ -265,7 +320,7 @@ export const ApiClient = {
   },
 
   getNotifications: async (): Promise<{ unread: number; items: any[] }> => {
-    const response = await fetch(`${BASE_URL}/notifications`, { headers: ApiClient.getHeaders() });
+    const response = await fetchWithRetry(`${BASE_URL}/notifications`, { headers: ApiClient.getHeaders() });
     if (!response.ok) throw new Error('Failed to fetch notifications');
     return response.json();
   },
@@ -681,8 +736,13 @@ export const ApiClient = {
   },
 
   getUserProfile: async (username: string): Promise<any> => {
-    const response = await fetch(`${BASE_URL}/users/${username}`, { headers: ApiClient.getHeaders() });
+    const response = await fetchWithRetry(`${BASE_URL}/users/${username}`, { headers: ApiClient.getHeaders() });
     if (!response.ok) throw new Error('Failed to fetch user profile');
     return response.json();
   }
 };
+
+// 앱/웹 로드 시 백그라운드로 Render 24시간 서버 웜업 (콜드 스타트 지연 완화)
+if (typeof window !== 'undefined') {
+  void ApiClient.warmUpServer();
+}
