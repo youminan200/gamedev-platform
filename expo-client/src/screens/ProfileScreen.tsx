@@ -38,6 +38,7 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
   const [steamInput, setSteamInput] = useState('');
   const [itchInput, setItchInput] = useState('');
   const [supportInput, setSupportInput] = useState('');
+  const [discordWebhookInput, setDiscordWebhookInput] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -90,6 +91,7 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
       setSteamInput(data?.user?.steam_url || '');
       setItchInput(data?.user?.itch_url || '');
       setSupportInput(data?.user?.support_url || '');
+      setDiscordWebhookInput(data?.user?.discord_webhook_url || '');
     } catch (e) {
       console.error(e);
     } finally {
@@ -859,6 +861,14 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
               onChangeText={setSupportInput}
               autoCapitalize="none"
             />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="🔔 Discord 웹훅 URL (개발일지 작성 시 자동 공지)"
+              placeholderTextColor="#6B7280"
+              value={discordWebhookInput}
+              onChangeText={setDiscordWebhookInput}
+              autoCapitalize="none"
+            />
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
               <TouchableOpacity onPress={() => setEditProfileVisible(false)} style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
                 <Text style={{ color: Theme.colors.textLight, fontWeight: '700' }}>취소</Text>
@@ -875,6 +885,7 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
                       steam_url: steamInput,
                       itch_url: itchInput,
                       support_url: supportInput,
+                      discord_webhook_url: discordWebhookInput,
                     });
                     setEditProfileVisible(false);
                     fetchProfile();

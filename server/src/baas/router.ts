@@ -51,7 +51,42 @@ sqliteDb.exec(`
     position TEXT,
     createdAt TEXT DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS baas_telemetry (
+    id TEXT PRIMARY KEY,
+    gameId TEXT NOT NULL,
+    stage TEXT DEFAULT 'Stage 1',
+    eventType TEXT DEFAULT 'DEATH',
+    x REAL NOT NULL,
+    y REAL NOT NULL,
+    meta TEXT,
+    createdAt TEXT DEFAULT (datetime('now'))
+  );
 `);
+
+try {
+  const telCnt = (sqliteDb.prepare('SELECT COUNT(*) as c FROM baas_telemetry').get() as any).c;
+  if (telCnt === 0) {
+    const sampleGameId = 'game_shadow_dungeon_01';
+    const seedPoints: Array<[string, string, string, string, number, number, string]> = [
+      ['tel_1', sampleGameId, 'Boss Room', 'DEATH', 78, 32, '레이저 2페이즈 회피 실패'],
+      ['tel_2', sampleGameId, 'Boss Room', 'DEATH', 81, 35, '레이저 2페이즈 겹침 사망'],
+      ['tel_3', sampleGameId, 'Boss Room', 'DEATH', 74, 29, '보스 돌진 피격'],
+      ['tel_4', sampleGameId, 'Boss Room', 'DEATH', 76, 33, '카운터 타이밍 실패'],
+      ['tel_5', sampleGameId, 'Stage 2', 'DROPOFF', 44, 62, '점프 발판 거리 부족으로 이탈'],
+      ['tel_6', sampleGameId, 'Stage 2', 'DROPOFF', 47, 60, '함정 구간 반복 사망 후 종료'],
+      ['tel_7', sampleGameId, 'Stage 2', 'DEATH', 45, 58, '가시 함정 낙하'],
+      ['tel_8', sampleGameId, 'Stage 1', 'DEATH', 22, 48, '초반 슬라임 다수 피격'],
+      ['tel_9', sampleGameId, 'Tutorial', 'DROPOFF', 16, 72, '대시 조작 안내 미인지 이탈'],
+      ['tel_10', sampleGameId, 'Boss Room', 'CLEAR', 88, 22, '보스 클리어 (HP 15% 잔여)'],
+      ['tel_11', sampleGameId, 'Boss Room', 'CLEAR', 91, 20, '패링 위주 노히트 클리어'],
+      ['tel_12', sampleGameId, 'Stage 3', 'DEATH', 61, 46, '중간 보스 원거리 탄막'],
+    ];
+    const insTel = sqliteDb.prepare(
+      'INSERT INTO baas_telemetry (id, gameId, stage, eventType, x, y, meta) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    );
+    seedPoints.forEach((p) => insTel.run(...p));
+  }
+} catch {}
 
 // 기본 샘플 BaaS 게임 & 리더보드/피드백 시드 데이터
 try {
@@ -299,6 +334,59 @@ router.post('/feedback', apiKeyAuth, wrap(async (req, res) => {
   sqliteDb.prepare('INSERT INTO baas_feedbacks (id, gameId, buildVer, type, message, screenshot, deviceInfo, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, req.game.id, String(buildVer), t, String(message), screenshot || null, String(deviceInfo), position ? String(position) : null);
   res.status(201).json({ id });
+}));
+
+router.get('/games/:gameId/telemetry', wrap(async (req, res) => {
+  const gameId = req.params.gameId;
+  const rows = sqliteDb.prepare(
+    'SELECT * FROM baas_telemetry WHERE gameId = ? ORDER BY createdAt DESC LIMIT 150'
+  ).all(gameId) as any[];
+  const deathCount = rows.filter((r) => r.eventType === 'DEATH').length;
+  const dropoffCount = rows.filter((r) => r.eventType === 'DROPOFF').length;
+  const clearCount = rows.filter((r) => r.eventType === 'CLEAR').length;
+  res.json({
+    points: rows,
+    summary: {
+      total: rows.length,
+      deaths: deathCount,
+      dropoffs: dropoffCount,
+      clears: clearCount,
+    },
+  });
+}));
+
+router.post('/telemetry', apiKeyAuth, wrap(async (req, res) => {
+  const { stage, eventType, x, y, meta } = req.body || {};
+  const numX = Number(x);
+  const numY = Number(y);
+  if (!Number.isFinite(numX) || !Number.isFinite(numY)) {
+    return res.status(400).json({ error: 'Numeric x and y (0~100) are required' });
+  }
+  const ev = String(eventType || 'DEATH').toUpperCase();
+  const safeType = ['DEATH', 'DROPOFF', 'CLEAR'].includes(ev) ? ev : 'DEATH';
+  const clampedX = Math.max(2, Math.min(98, numX));
+  const clampedY = Math.max(2, Math.min(98, numY));
+  const id = genId('tel');
+  sqliteDb.prepare(
+    'INSERT INTO baas_telemetry (id, gameId, stage, eventType, x, y, meta) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    id,
+    req.game.id,
+    String(stage || 'Stage 1').slice(0, 60),
+    safeType,
+    clampedX,
+    clampedY,
+    meta ? String(meta).slice(0, 200) : null
+  );
+  res.status(201).json({
+    id,
+    gameId: req.game.id,
+    stage: String(stage || 'Stage 1'),
+    eventType: safeType,
+    x: clampedX,
+    y: clampedY,
+    meta: meta ? String(meta) : null,
+  });
 }));
 
 router.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

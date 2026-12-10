@@ -1950,11 +1950,15 @@ app.get('/api/devlogs/:id', optionalAuthenticateToken, (req: any, res: any) => {
 });
 
 app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
-  const { title, content, tags, image_url, demo_url, poll_question, poll_option_a, poll_option_b, series_title, progress_pct } = req.body;
+  const { title, content, tags, image_url, demo_url, poll_question, poll_option_a, poll_option_b, series_title, progress_pct, post_category, steam_app_id } = req.body;
   const userId = req.user.id;
+  const normalizedCategory = String(post_category || '개발일지').trim().slice(0, 30) || '개발일지';
+  const rawSteam = String(steam_app_id || '').trim();
+  const steamMatch = rawSteam.match(/(?:store\.steampowered\.com\/app\/|^)(\d{4,10})/);
+  const parsedSteamAppId = steamMatch ? steamMatch[1] : null;
   const stmt = db.prepare(`
-    INSERT INTO devlogs (user_id, title, content, tags, image_url, demo_url, poll_question, poll_option_a, poll_option_b, series_title, progress_pct)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO devlogs (user_id, title, content, tags, image_url, demo_url, poll_question, poll_option_a, poll_option_b, series_title, progress_pct, post_category, steam_app_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const tagsString = JSON.stringify(tags || []);
   const info = stmt.run(
@@ -1968,8 +1972,31 @@ app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
     poll_option_a || null,
     poll_option_b || null,
     series_title || null,
-    progress_pct != null ? Number(progress_pct) : null
+    progress_pct != null ? Number(progress_pct) : null,
+    normalizedCategory,
+    parsedSteamAppId
   );
+
+  // 작성자가 Discord Webhook을 등록해 둔 경우 비동기 알림 전송
+  try {
+    const uRow = db.prepare('SELECT discord_webhook_url FROM users WHERE id = ?').get(userId) as { discord_webhook_url?: string } | undefined;
+    const hookUrl = String(uRow?.discord_webhook_url || '').trim();
+    if (/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//i.test(hookUrl)) {
+      const embed: any = {
+        title: `[${normalizedCategory}] ${String(title || '새 개발일지').slice(0, 120)}`,
+        description: String(content || '').slice(0, 320),
+        url: 'https://gamedev-platform-expo-client.vercel.app/',
+        color: 5793266,
+        author: { name: `@${req.user.username} · DevGround` },
+        footer: { text: 'DevGround 인디 게임 개발 커뮤니티' },
+        timestamp: new Date().toISOString(),
+      };
+      if (image_url && /^https?:\/\//i.test(String(image_url))) {
+        embed.image = { url: String(image_url) };
+      }
+      axios.post(hookUrl, { username: 'DevGround Bot', embeds: [embed] }, { timeout: 4000 }).catch(() => {});
+    }
+  } catch {}
   
   res.status(201).json({
     id: info.lastInsertRowid.toString(),
@@ -1982,6 +2009,9 @@ app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
     poll_option_b: poll_option_b || null,
     series_title: series_title || null,
     progress_pct: progress_pct != null ? Number(progress_pct) : null,
+    post_category: normalizedCategory,
+    steam_app_id: parsedSteamAppId,
+    wishlist_clicks: 0,
     author: req.user.username,
     likes: 0,
     comment_count: 0,
@@ -1989,13 +2019,304 @@ app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
   });
 });
 
+app.post('/api/devlogs/:id/wishlist-click', (req, res) => {
+  db.prepare('UPDATE devlogs SET wishlist_clicks = COALESCE(wishlist_clicks, 0) + 1 WHERE id = ?').run(req.params.id);
+  const row = db.prepare('SELECT wishlist_clicks FROM devlogs WHERE id = ?').get(req.params.id) as { wishlist_clicks?: number } | undefined;
+  res.json({ wishlist_clicks: row?.wishlist_clicks || 1 });
+});
+
+app.get('/api/steam/audit/:appId', async (req, res) => {
+  const raw = String(req.params.appId || '').trim();
+  const match = raw.match(/(\d{4,10})/);
+  if (!match) {
+    return res.status(400).json({ ok: false, error: '유효한 스팀 App ID(숫자)를 입력해 주세요.' });
+  }
+  const appId = match[1];
+  try {
+    const detailRes = await axios.get(
+      `https://store.steampowered.com/api/appdetails?appids=${appId}&l=koreana`,
+      { timeout: 5500 }
+    );
+    const entry = detailRes.data?.[appId];
+    if (!entry?.success || !entry?.data) {
+      return res.status(404).json({ ok: false, error: `Steam App ID(${appId}) 정보를 찾을 수 없습니다.` });
+    }
+    const d = entry.data;
+    const screenshotsCount = Array.isArray(d.screenshots) ? d.screenshots.length : 0;
+    const moviesCount = Array.isArray(d.movies) ? d.movies.length : 0;
+    const langs = String(d.supported_languages || '');
+    const hasKorean = /한국어|korean/i.test(langs);
+    const descLen = String(d.short_description || '').replace(/<[^>]+>/g, '').trim().length;
+    const hasDemo = Array.isArray(d.demos) && d.demos.length > 0;
+    const genres = Array.isArray(d.genres) ? d.genres.map((g: any) => String(g.description)) : [];
+    const hasReleaseDate = Boolean(d.release_date?.date);
+    const achievementsCount = Number(d.achievements?.total || 0);
+
+    const checks = [
+      {
+        label: `스크린샷 수량 (${screenshotsCount}장)`,
+        passed: screenshotsCount >= 5,
+        points: screenshotsCount >= 5 ? 18 : screenshotsCount >= 3 ? 10 : 0,
+        maxPoints: 18,
+        tip: screenshotsCount >= 5 ? '상점 권장 5장 이상 충족!' : '핵심 전투·UI 스크린샷을 최소 5장 이상 등록하세요.',
+      },
+      {
+        label: `공식 트레일러/영상 (${moviesCount}개)`,
+        passed: moviesCount > 0,
+        points: moviesCount > 0 ? 14 : 0,
+        maxPoints: 14,
+        tip: moviesCount > 0 ? '영상 자동 재생으로 이탈률 감소 기대!' : '15~45초 핵심 루프 게임플레이 트레일러를 꼭 추가하세요.',
+      },
+      {
+        label: '한국어 인터페이스/자막 지원',
+        passed: hasKorean,
+        points: hasKorean ? 16 : 0,
+        maxPoints: 16,
+        tip: hasKorean ? '국내 위시리스트 전환 준비 완료!' : '언어 설정에 한국어를 추가하면 국내 커뮤니티 유입이 크게 증가합니다.',
+      },
+      {
+        label: `짧은 소개문 충실도 (${descLen}자)`,
+        passed: descLen >= 60,
+        points: descLen >= 60 ? 12 : descLen >= 25 ? 6 : 0,
+        maxPoints: 12,
+        tip: descLen >= 60 ? '게임 핵심 매력 요약이 충분합니다.' : '짧은 소개문은 플레이어 훅(장르+핵심 재미) 포함 60자 이상을 권장합니다.',
+      },
+      {
+        label: '무료 체험판(Demo) 제공',
+        passed: hasDemo,
+        points: hasDemo ? 16 : 0,
+        maxPoints: 16,
+        tip: hasDemo ? 'Next Fest 참가 및 즉시 체험 가능!' : '체험판 등록 시 평균 위시리스트 전환율이 2~3배 상승합니다.',
+      },
+      {
+        label: `장르·태그 분류 (${genres.length}개)`,
+        passed: genres.length >= 2,
+        points: genres.length >= 2 ? 12 : genres.length === 1 ? 6 : 0,
+        maxPoints: 12,
+        tip: genres.length >= 2 ? '유사 게임 추천 알고리즘 노출 적합' : '세부 장르·태그를 2개 이상 지정하세요.',
+      },
+      {
+        label: '출시일·도전과제 메타데이터',
+        passed: hasReleaseDate && (achievementsCount > 0 || Boolean(d.release_date?.coming_soon)),
+        points: (hasReleaseDate ? 7 : 0) + (achievementsCount > 0 || d.release_date?.coming_soon ? 5 : 0),
+        maxPoints: 12,
+        tip: hasReleaseDate ? '출시 일정/도전과제 메타 구성이 양호합니다.' : '출시 예정 분기/날짜와 도전과제를 설정하세요.',
+      },
+    ];
+    const score = checks.reduce((sum, c) => sum + c.points, 0);
+    const grade = score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 55 ? 'B' : 'C';
+
+    return res.json({
+      ok: true,
+      appId,
+      name: String(d.name || `Steam App #${appId}`),
+      headerImage: String(d.header_image || d.screenshots?.[0]?.path_thumbnail || ''),
+      releaseDate: String(d.release_date?.date || '미정'),
+      genres,
+      score,
+      grade,
+      checks,
+      steamUrl: `https://store.steampowered.com/app/${appId}/`,
+    });
+  } catch (err: any) {
+    return res.status(502).json({ ok: false, error: err?.message || '스팀 스토어 데이터를 불러오지 못했습니다.' });
+  }
+});
+
 // New Endpoints for Upgrades 3, 4, 5
+try { db.exec('ALTER TABLE users ADD COLUMN discord_webhook_url TEXT;'); } catch {}
+try { db.exec("ALTER TABLE devlogs ADD COLUMN post_category TEXT DEFAULT '개발일지';"); } catch {}
+try { db.exec('ALTER TABLE devlogs ADD COLUMN steam_app_id TEXT;'); } catch {}
+try { db.exec('ALTER TABLE devlogs ADD COLUMN wishlist_clicks INTEGER DEFAULT 0;'); } catch {}
 try { db.exec('ALTER TABLE devlogs ADD COLUMN series_title TEXT;'); } catch {}
 try { db.exec('ALTER TABLE devlogs ADD COLUMN progress_pct INTEGER DEFAULT 0;'); } catch {}
 try {
   db.prepare("UPDATE devlogs SET series_title = 'Shadow Dungeon 개발기', progress_pct = 75 WHERE id = 1 AND (series_title IS NULL OR series_title = '')").run();
   db.prepare("UPDATE devlogs SET series_title = 'Cozy Pixel Valley 일지', progress_pct = 60 WHERE id = 3 AND (series_title IS NULL OR series_title = '')").run();
+  db.prepare("UPDATE devlogs SET steam_app_id = '2828020', post_category = '마케팅 팁' WHERE title LIKE '[필독 가이드]%' AND (steam_app_id IS NULL OR steam_app_id = '')").run();
+  db.prepare("UPDATE devlogs SET steam_app_id = '3797790', post_category = '개발일지' WHERE title LIKE '[DevLog #12]%' AND (steam_app_id IS NULL OR steam_app_id = '')").run();
 } catch {}
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS playtest_campaigns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_title TEXT NOT NULL,
+    developer TEXT NOT NULL,
+    engine TEXT DEFAULT 'Unity',
+    build_url TEXT NOT NULL,
+    thumbnail_url TEXT,
+    summary TEXT,
+    reward_keys_json TEXT DEFAULT '[]',
+    total_keys INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS playtest_submissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id INTEGER NOT NULL,
+    tester_name TEXT NOT NULL,
+    fun_rating INTEGER DEFAULT 5,
+    difficulty TEXT DEFAULT '적당함',
+    dropoff_stage TEXT DEFAULT '없음 (클리어)',
+    would_recommend INTEGER DEFAULT 1,
+    feedback_text TEXT NOT NULL,
+    granted_key TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+try {
+  const ptCount = (db.prepare('SELECT COUNT(*) as c FROM playtest_campaigns').get() as any).c;
+  if (ptCount === 0) {
+    const insPt = db.prepare(
+      'INSERT INTO playtest_campaigns (game_title, developer, engine, build_url, thumbnail_url, summary, reward_keys_json, total_keys) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insPt.run(
+      'Shadow Dungeon: Abyss Playtest (v0.4.2)',
+      'PixelKnight',
+      'Unity',
+      'https://itch.io/games/html5',
+      VERIFIED_UPCOMING_STEAM_GAMES[6].screenshotUrl,
+      '보스 2페이즈 패링 판정과 튜토리얼 난이도를 집중 테스트 중입니다. 1분 QA 설문 제출 즉시 베타 테스트 키를 드립니다!',
+      JSON.stringify(['DEVG-SHAD-8491-KR01', 'DEVG-SHAD-8491-KR02', 'DEVG-SHAD-8491-KR03', 'DEVG-SHAD-8491-KR04', 'DEVG-SHAD-8491-KR05']),
+      5
+    );
+    insPt.run(
+      'Citystate Metropolis: 얼리 빌더 FGT',
+      'ShaderWizard',
+      'Godot 4',
+      'https://store.steampowered.com/app/2828020/',
+      VERIFIED_UPCOMING_STEAM_GAMES[2].screenshotUrl,
+      '도시 교통·재정 UI 가독성과 초반 10분 온보딩 이탈 구간을 검증하는 비공개 포커스 테스트입니다.',
+      JSON.stringify(['CITY-BETA-2026-A101', 'CITY-BETA-2026-A102', 'CITY-BETA-2026-A103', 'CITY-BETA-2026-A104']),
+      4
+    );
+  }
+} catch {}
+
+app.get('/api/playtests', (_req, res) => {
+  const rows = db.prepare(`
+    SELECT c.id, c.game_title, c.developer, c.engine, c.build_url, c.thumbnail_url, c.summary, c.reward_keys_json, c.total_keys, c.created_at,
+      (SELECT COUNT(*) FROM playtest_submissions s WHERE s.campaign_id = c.id) as submissions_count
+    FROM playtest_campaigns c
+    ORDER BY c.id DESC
+    LIMIT 20
+  `).all() as any[];
+
+  res.json(rows.map((r) => {
+    let remaining = 0;
+    try {
+      const parsed = JSON.parse(r.reward_keys_json || '[]');
+      if (Array.isArray(parsed)) remaining = parsed.length;
+    } catch {}
+    return {
+      id: r.id,
+      game_title: r.game_title,
+      developer: r.developer,
+      engine: r.engine,
+      build_url: r.build_url,
+      thumbnail_url: r.thumbnail_url,
+      summary: r.summary,
+      total_keys: r.total_keys || remaining,
+      remaining_keys: remaining,
+      submissions_count: r.submissions_count || 0,
+      created_at: r.created_at,
+    };
+  }));
+});
+
+app.post('/api/playtests', authenticateToken, (req: any, res: any) => {
+  const { game_title, engine, build_url, thumbnail_url, summary, keys } = req.body || {};
+  if (!game_title || !build_url) {
+    return res.status(400).json({ error: 'game_title and build_url are required' });
+  }
+  const keyList = Array.isArray(keys)
+    ? keys.map((k: any) => String(k).trim()).filter(Boolean)
+    : String(keys || '')
+        .split(/[\n,]+/)
+        .map((k) => k.trim())
+        .filter(Boolean);
+  const finalKeys = keyList.slice(0, 100);
+  const info = db.prepare(
+    'INSERT INTO playtest_campaigns (game_title, developer, engine, build_url, thumbnail_url, summary, reward_keys_json, total_keys) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    String(game_title).trim().slice(0, 100),
+    req.user.username,
+    String(engine || 'Unity').trim().slice(0, 30),
+    String(build_url).trim().slice(0, 300),
+    thumbnail_url ? String(thumbnail_url).trim().slice(0, 400) : VERIFIED_UPCOMING_STEAM_GAMES[0].screenshotUrl,
+    String(summary || '').trim().slice(0, 400),
+    JSON.stringify(finalKeys),
+    finalKeys.length
+  );
+  res.status(201).json({
+    id: info.lastInsertRowid,
+    game_title: String(game_title).trim(),
+    developer: req.user.username,
+    remaining_keys: finalKeys.length,
+    total_keys: finalKeys.length,
+  });
+});
+
+app.post('/api/playtests/:id/submit', (req, res) => {
+  const campaignId = Number(req.params.id);
+  const { tester_name, fun_rating, difficulty, dropoff_stage, would_recommend, feedback_text } = req.body || {};
+  const tester = String(tester_name || 'GuestTester').trim().slice(0, 40) || 'GuestTester';
+  const comment = String(feedback_text || '').trim().slice(0, 1000);
+  if (comment.length < 5) {
+    return res.status(400).json({ error: '구체적인 QA 피드백을 최소 5자 이상 작성해 주세요.' });
+  }
+
+  try {
+    const result = db.transaction(() => {
+      const campaign = db.prepare('SELECT * FROM playtest_campaigns WHERE id = ?').get(campaignId) as any;
+      if (!campaign) return { notFound: true };
+
+      const prevClaim = db.prepare(
+        'SELECT granted_key FROM playtest_submissions WHERE campaign_id = ? AND tester_name = ? AND granted_key IS NOT NULL LIMIT 1'
+      ).get(campaignId, tester) as { granted_key?: string } | undefined;
+
+      let keyPool: string[] = [];
+      try {
+        const parsed = JSON.parse(campaign.reward_keys_json || '[]');
+        if (Array.isArray(parsed)) keyPool = parsed.map((k: any) => String(k));
+      } catch {}
+
+      let grantedKey: string | null = prevClaim?.granted_key || null;
+      if (!grantedKey && keyPool.length > 0) {
+        grantedKey = keyPool.shift() || null;
+        db.prepare('UPDATE playtest_campaigns SET reward_keys_json = ? WHERE id = ?').run(JSON.stringify(keyPool), campaignId);
+      }
+
+      db.prepare(
+        'INSERT INTO playtest_submissions (campaign_id, tester_name, fun_rating, difficulty, dropoff_stage, would_recommend, feedback_text, granted_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      ).run(
+        campaignId,
+        tester,
+        Math.min(5, Math.max(1, Number(fun_rating) || 5)),
+        String(difficulty || '적당함').slice(0, 40),
+        String(dropoff_stage || '없음').slice(0, 80),
+        would_recommend === false ? 0 : 1,
+        comment,
+        grantedKey
+      );
+
+      return {
+        notFound: false,
+        grantedKey,
+        alreadyClaimed: Boolean(prevClaim?.granted_key),
+        remaining_keys: keyPool.length,
+      };
+    })();
+
+    if (result.notFound) {
+      return res.status(404).json({ error: 'Playtest campaign not found' });
+    }
+    return res.status(201).json({ success: true, ...result });
+  } catch (e: any) {
+    return res.status(500).json({ error: e?.message || 'Failed to submit QA survey' });
+  }
+});
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS showcase_qa_reviews (
@@ -2496,9 +2817,14 @@ app.delete('/api/users/me', authenticateToken, (req: any, res: any) => {
 
 // Update User Portfolio Profile
 app.put('/api/users/profile', authenticateToken, (req: any, res: any) => {
-  const { bio, engine, github_url, steam_url, itch_url, support_url } = req.body || {};
+  const { bio, engine, github_url, steam_url, itch_url, support_url, discord_webhook_url } = req.body || {};
+  const rawHook = String(discord_webhook_url || '').trim();
+  const safeHook =
+    rawHook === '' || /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//i.test(rawHook)
+      ? rawHook
+      : '';
   db.prepare(
-    'UPDATE users SET bio = ?, engine = ?, github_url = ?, steam_url = ?, itch_url = ?, support_url = ? WHERE id = ?'
+    'UPDATE users SET bio = ?, engine = ?, github_url = ?, steam_url = ?, itch_url = ?, support_url = ?, discord_webhook_url = ? WHERE id = ?'
   ).run(
     (bio || '').trim(),
     (engine || 'Unity').trim(),
@@ -2506,6 +2832,7 @@ app.put('/api/users/profile', authenticateToken, (req: any, res: any) => {
     (steam_url || '').trim(),
     (itch_url || '').trim(),
     (support_url || '').trim(),
+    safeHook,
     req.user.id
   );
   res.json({ success: true });
@@ -2514,7 +2841,7 @@ app.put('/api/users/profile', authenticateToken, (req: any, res: any) => {
 // User Profile Route
 app.get('/api/users/:username', (req, res) => {
   const username = req.params.username;
-  const userStmt = db.prepare('SELECT id, username, profile_image, bio, engine, github_url, steam_url, itch_url, support_url, created_at FROM users WHERE username = ?');
+  const userStmt = db.prepare('SELECT id, username, profile_image, bio, engine, github_url, steam_url, itch_url, support_url, discord_webhook_url, created_at FROM users WHERE username = ?');
   const user: any = userStmt.get(username);
   if (!user) return res.status(404).json({ error: 'User not found' });
 
@@ -2563,6 +2890,7 @@ app.get('/api/users/:username', (req, res) => {
       steam_url: user.steam_url,
       itch_url: user.itch_url,
       support_url: user.support_url,
+      discord_webhook_url: user.discord_webhook_url,
       created_at: user.created_at
     },
     stats: {

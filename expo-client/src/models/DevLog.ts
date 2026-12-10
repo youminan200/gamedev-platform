@@ -11,6 +11,9 @@ export interface DevLog {
   support_url?: string;
   series_title?: string;
   progress_pct?: number;
+  post_category?: string;
+  steam_app_id?: string;
+  wishlist_clicks?: number;
   is_pinned?: number | boolean;
   poll_question?: string;
   poll_option_a?: string;
@@ -31,6 +34,10 @@ export interface DevLogCreateRequest {
   poll_question?: string;
   poll_option_a?: string;
   poll_option_b?: string;
+  series_title?: string;
+  progress_pct?: number;
+  post_category?: string;
+  steam_app_id?: string;
   tags: string[];
 }
 
@@ -72,6 +79,7 @@ export interface UserProfile {
     steam_url?: string;
     itch_url?: string;
     support_url?: string;
+    discord_webhook_url?: string;
     created_at: string;
   };
   stats: {

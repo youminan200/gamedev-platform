@@ -26,7 +26,10 @@ export default function PlayLoopBaasModal({ visible, onClose, username }: PlayLo
   const [feedbacks, setFeedbacks] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'leaderboard' | 'feedbacks' | 'liveops' | 'sdk'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'leaderboard' | 'feedbacks' | 'liveops' | 'heatmap' | 'sdk'>('overview');
+  const [telemetryPoints, setTelemetryPoints] = useState<any[]>([]);
+  const [telemetrySummary, setTelemetrySummary] = useState<{ total: number; deaths: number; dropoffs: number; clears: number }>({ total: 0, deaths: 0, dropoffs: 0, clears: 0 });
+  const [heatmapFilter, setHeatmapFilter] = useState<'ALL' | 'DEATH' | 'DROPOFF' | 'CLEAR'>('ALL');
   const [sdkEngine, setSdkEngine] = useState<'unity' | 'godot'>('unity');
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
@@ -79,12 +82,15 @@ export default function PlayLoopBaasModal({ visible, onClose, username }: PlayLo
     setSelectedGame(game);
     if (!game) return;
     try {
-      const [lb, fb] = await Promise.all([
+      const [lb, fb, tel] = await Promise.all([
         ApiClient.getBaasGameLeaderboard(game.id),
         ApiClient.getBaasGameFeedbacks(game.id),
+        ApiClient.getBaasGameTelemetry(game.id),
       ]);
       setLeaderboard(lb || []);
       setFeedbacks(fb || []);
+      setTelemetryPoints(tel?.points || []);
+      setTelemetrySummary(tel?.summary || { total: 0, deaths: 0, dropoffs: 0, clears: 0 });
     } catch {}
   };
 
@@ -385,6 +391,7 @@ func send_in_game_feedback(player_name: String, category: String, message: Strin
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
               {[
                 { key: 'overview', label: '🧪 실시간 연동 테스트' },
+                { key: 'heatmap', label: `🔥 사망·이탈 히트맵 (${telemetrySummary.total})` },
                 { key: 'liveops', label: '🎛️ 1클릭 원격 밸런스 패치 (LiveOps)' },
                 { key: 'leaderboard', label: `🏆 라이브 리더보드 (${leaderboard.length})` },
                 { key: 'feedbacks', label: `🐛 인게임 QA 리포트 (${feedbacks.length})` },
@@ -407,6 +414,133 @@ func send_in_game_feedback(player_name: String, category: String, message: Strin
             </View>
 
             {loading && <ActivityIndicator color="#00E5FF" style={{ marginVertical: 10 }} />}
+
+            {/* TAB: TELEMETRY DEATH / DROPOFF HEATMAP */}
+            {activeTab === 'heatmap' && (
+              <View style={styles.sectionBox}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                  <View>
+                    <Text style={styles.sectionLabel}>🔥 플레이어 사망·이탈 좌표 히트맵 (Playtest Telemetry)</Text>
+                    <Text style={{ color: '#94A3B8', fontSize: 12 }}>
+                      스테이지 내 사망(🔴)·이탈(🟡)·클리어(🟢) 좌표를 시각화해 난이도 급상승 구간을 즉시 파악합니다.
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      if (!selectedGame?.apiKey) return;
+                      const rx = Math.round(15 + Math.random() * 70);
+                      const ry = Math.round(15 + Math.random() * 70);
+                      await ApiClient.postBaasTelemetry(selectedGame.apiKey, {
+                        stage: 'Boss Room',
+                        eventType: heatmapFilter === 'ALL' ? 'DEATH' : heatmapFilter,
+                        x: rx,
+                        y: ry,
+                        meta: `라이브 시뮬레이션 테스트 좌표 (${rx}, ${ry})`,
+                      });
+                      const tel = await ApiClient.getBaasGameTelemetry(selectedGame.id);
+                      setTelemetryPoints(tel?.points || []);
+                      setTelemetrySummary(tel?.summary || { total: 0, deaths: 0, dropoffs: 0, clears: 0 });
+                    }}
+                    style={[styles.primaryBtn, { backgroundColor: '#EF4444' }]}
+                  >
+                    <Text style={[styles.primaryBtnText, { color: '#FFF' }]}>+ 테스트 사망 좌표 쏘기</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                  {([
+                    { key: 'ALL', label: `전체 (${telemetrySummary.total})` },
+                    { key: 'DEATH', label: `🔴 사망 (${telemetrySummary.deaths})` },
+                    { key: 'DROPOFF', label: `🟡 이탈 (${telemetrySummary.dropoffs})` },
+                    { key: 'CLEAR', label: `🟢 클리어 (${telemetrySummary.clears})` },
+                  ] as const).map((f) => (
+                    <TouchableOpacity
+                      key={f.key}
+                      onPress={() => setHeatmapFilter(f.key)}
+                      style={[
+                        styles.smallPill,
+                        heatmapFilter === f.key && { backgroundColor: '#FFD166', borderColor: '#FFD166' },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: heatmapFilter === f.key ? '#11131C' : '#E2E8F0' }}>
+                        {f.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* 2D Coordinate Heatmap Canvas */}
+                <View
+                  style={{
+                    height: 220,
+                    backgroundColor: '#050814',
+                    borderWidth: 1.5,
+                    borderColor: '#334155',
+                    borderRadius: 6,
+                    position: 'relative',
+                    overflow: 'hidden',
+                    marginBottom: 12,
+                  }}
+                >
+                  <Text style={{ position: 'absolute', top: 8, left: 10, fontSize: 10.5, color: '#64748B', fontFamily: 'monospace' }}>
+                    STAGE_MAP_CANVAS (0,0) → (100,100)
+                  </Text>
+                  {telemetryPoints
+                    .filter((p) => heatmapFilter === 'ALL' || p.eventType === heatmapFilter)
+                    .map((pt) => {
+                      const dotColor =
+                        pt.eventType === 'CLEAR' ? '#10B981' : pt.eventType === 'DROPOFF' ? '#F59E0B' : '#EF4444';
+                      const glowBg =
+                        pt.eventType === 'CLEAR'
+                          ? 'rgba(16, 185, 129, 0.22)'
+                          : pt.eventType === 'DROPOFF'
+                            ? 'rgba(245, 158, 11, 0.25)'
+                            : 'rgba(239, 68, 68, 0.28)';
+                      return (
+                        <View
+                          key={String(pt.id)}
+                          style={{
+                            position: 'absolute',
+                            left: `${Math.min(92, Math.max(4, Number(pt.x) || 50))}%`,
+                            top: `${Math.min(86, Math.max(10, Number(pt.y) || 50))}%`,
+                            width: 24,
+                            height: 24,
+                            marginLeft: -12,
+                            marginTop: -12,
+                            borderRadius: 12,
+                            backgroundColor: glowBg,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dotColor }} />
+                        </View>
+                      );
+                    })}
+                </View>
+
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#CBD5E1', marginBottom: 6 }}>최근 수집된 이벤트 좌표 로그</Text>
+                <View style={{ gap: 6, marginBottom: 10 }}>
+                  {telemetryPoints
+                    .filter((p) => heatmapFilter === 'ALL' || p.eventType === heatmapFilter)
+                    .slice(0, 4)
+                    .map((pt) => (
+                      <Text key={String(pt.id)} numberOfLines={1} style={{ fontSize: 11.5, color: '#94A3B8', fontFamily: 'monospace' }}>
+                        [{pt.eventType}] {pt.stage} ({pt.x}, {pt.y}) — {pt.meta || '위치 기록'}
+                      </Text>
+                    ))}
+                </View>
+
+                <View style={{ backgroundColor: '#020617', borderWidth: 1, borderColor: '#334155', borderRadius: 5, padding: 10 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#38BDF8', fontFamily: 'monospace' }}>
+                    {`// Unity C# 1줄 연동: POST /api/baas/telemetry`}
+                  </Text>
+                  <Text selectable style={{ fontSize: 10.5, color: '#A5F3FC', fontFamily: 'monospace', marginTop: 3 }}>
+                    {`{"stage":"Boss Room","eventType":"DEATH","x":78,"y":32,"meta":"Boss Laser"}`}
+                  </Text>
+                </View>
+              </View>
+            )}
 
             {/* TAB: REMOTE LIVEOPS & 1-CLICK BALANCE PATCH CONSOLE */}
             {activeTab === 'liveops' && (

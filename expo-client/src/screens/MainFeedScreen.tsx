@@ -7,6 +7,8 @@ import { DevLogCard } from '../components/DevLogCard';
 import { NeumorphView } from '../components/NeumorphView';
 import AgentStudioRoomModal from '../components/AgentStudioRoomModal';
 import PlayLoopBaasModal from '../components/PlayLoopBaasModal';
+import SteamGrowthStudioModal from '../components/SteamGrowthStudioModal';
+import BetaPlaytestHubModal from '../components/BetaPlaytestHubModal';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -230,6 +232,8 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [ideaMachineOpen, setIdeaMachineOpen] = useState(false);
   const [agentStudioOpen, setAgentStudioOpen] = useState(false);
   const [playloopBaasOpen, setPlayloopBaasOpen] = useState(false);
+  const [steamGrowthOpen, setSteamGrowthOpen] = useState(false);
+  const [betaHubOpen, setBetaHubOpen] = useState(false);
   const [pixelStudioOpen, setPixelStudioOpen] = useState(false);
   const [bgmStudioOpen, setBgmStudioOpen] = useState(false);
 
@@ -1084,6 +1088,20 @@ public class EnemyFollowOptimized : MonoBehaviour
               <TouchableOpacity accessibilityRole="button" onPress={handleOpenTeamBoard} style={styles.quietAction}>
                 <Text style={styles.quietActionText}>팀원 모집 보기</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => setSteamGrowthOpen(true)}
+                style={[styles.quietAction, { backgroundColor: '#1B2838', borderWidth: 1, borderColor: '#66C0F4' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#66C0F4' }]}>📈 스팀 상점 진단</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => setBetaHubOpen(true)}
+                style={[styles.quietAction, { backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#F59E0B' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#92400E' }]}>🔑 베타 키 테스트</Text>
+              </TouchableOpacity>
             </View>
           </View>
           <View style={styles.jamFeature}>
@@ -1776,10 +1794,26 @@ public class EnemyFollowOptimized : MonoBehaviour
             {
               code: 'PLAYLOOP_BAAS_CONSOLE',
               cat: 'code_design',
-              title: '☁️ PlayLoop 인디 게임 마이크로 BaaS 콘솔 & Unity/Godot SDK 생성기',
-              desc: '내 인디 게임 전용 X-API-Key를 발급받고, 1분 만에 연동되는 실시간 리더보드·인게임 버그리포트 수집 API와 C#/GDScript SDK를 생성합니다.',
+              title: '☁️ PlayLoop 인디 게임 마이크로 BaaS · 사망/이탈 히트맵 콘솔',
+              desc: '내 인디 게임 전용 X-API-Key를 발급받고, 실시간 리더보드·플레이어 사망 좌표 히트맵·인게임 버그리포트 수집 API를 생성합니다.',
               accent: '#00E5FF',
               onPress: () => setPlayloopBaasOpen(true)
+            },
+            {
+              code: 'STEAM_GROWTH_AUDIT',
+              cat: 'launch_mkt',
+              title: '📈 스팀 상점 페이지 100점 진단기 & Steamworks UTM 링크 생성기',
+              desc: 'Steam App ID만 입력하면 스크린샷·트레일러·한국어·체험판 점수를 자동 진단하고 채널별 UTM 추적 링크를 생성합니다.',
+              accent: '#66C0F4',
+              onPress: () => setSteamGrowthOpen(true)
+            },
+            {
+              code: 'BETA_KEY_PLAYTEST',
+              cat: 'launch_mkt',
+              title: '🔑 베타 키 보상형 플레이테스트 & QA 설문 허브',
+              desc: '테스트 빌드와 베타 키 풀을 등록하고, QA 설문을 마친 게이머에게 선착순으로 베타 키를 자동 지급합니다.',
+              accent: '#F59E0B',
+              onPress: () => setBetaHubOpen(true)
             }
           ]
             .filter((mod) => {
@@ -6281,6 +6315,16 @@ public class EnemyFollowOptimized : MonoBehaviour
           </View>
         </View>
       </Modal>
+
+      <SteamGrowthStudioModal
+        visible={steamGrowthOpen}
+        onClose={() => setSteamGrowthOpen(false)}
+      />
+      <BetaPlaytestHubModal
+        visible={betaHubOpen}
+        onClose={() => setBetaHubOpen(false)}
+        username={username}
+      />
     </View>
   );
 };

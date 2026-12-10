@@ -49,6 +49,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
   const [imgError, setImgError] = useState<boolean>(false);
   const [coffeeCount, setCoffeeCount] = useState<number>(() => Math.max(1, ((Number(devLog.likes) || 2) % 5) + 1));
   const [coffeeGifted, setCoffeeGifted] = useState<boolean>(false);
+  const [wishlistClicks, setWishlistClicks] = useState<number>(Number(devLog.wishlist_clicks || 0));
 
   const handleQuickVote = async (e: any, option: 'A' | 'B') => {
     e?.stopPropagation?.();
@@ -73,7 +74,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ backgroundColor: Theme.colors.primary, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
               <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#FFF' }}>
-                개발일지 #{devLog.id}
+                {devLog.post_category || '개발일지'} #{devLog.id}
               </Text>
             </View>
             {Boolean(devLog.is_pinned) && (
@@ -351,6 +352,46 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
               );
             })}
           </View>
+
+          {/* 🎮 Wave 3: Steam Wishlist Embed & Click Conversion Tracker */}
+          {devLog.steam_app_id ? (
+            <TouchableOpacity
+              onPress={(e: any) => {
+                e?.stopPropagation?.();
+                setWishlistClicks((c) => c + 1);
+                ApiClient.trackDevLogWishlistClick(devLog.id).then((r) => {
+                  if (typeof r?.wishlist_clicks === 'number') setWishlistClicks(r.wishlist_clicks);
+                }).catch(() => {});
+                const steamUrl = `https://store.steampowered.com/app/${devLog.steam_app_id}/?utm_source=devground&utm_medium=devlog_widget&utm_campaign=devlog_${devLog.id}`;
+                Linking.openURL(steamUrl).catch(() => {});
+              }}
+              style={{
+                marginTop: 10,
+                backgroundColor: '#1B2838',
+                borderWidth: 1.5,
+                borderColor: '#66C0F4',
+                borderRadius: 5,
+                paddingHorizontal: 11,
+                paddingVertical: 8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#66C0F4' }}>
+                  🎮 Steam 위시리스트 바로가기 (App #{devLog.steam_app_id})
+                </Text>
+                <Text style={{ fontSize: 10.5, color: '#C7D5E0', marginTop: 1 }}>
+                  DevGround 전환 클릭 {wishlistClicks}회 · UTM 추적 연결됨
+                </Text>
+              </View>
+              <View style={{ backgroundColor: '#66C0F4', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 4 }}>
+                <Text style={{ fontSize: 11, fontWeight: '900', color: '#11131C' }}>+ 찜하기 ↗</Text>
+              </View>
+            </TouchableOpacity>
+          ) : null}
 
           {/* ☕ Wave 2 Feature 4: Creator Micro-Patronage (Coffee / Monster Energy Tribute) & QA Supporter Badge */}
           <View

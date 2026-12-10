@@ -449,7 +449,7 @@ export const ApiClient = {
     return await response.json();
   },
 
-  updateUserProfile: async (data: { bio?: string; engine?: string; github_url?: string; steam_url?: string; itch_url?: string; support_url?: string }): Promise<void> => {
+  updateUserProfile: async (data: { bio?: string; engine?: string; github_url?: string; steam_url?: string; itch_url?: string; support_url?: string; discord_webhook_url?: string }): Promise<void> => {
     const response = await fetch(`${BASE_URL}/users/profile`, {
       method: 'PUT',
       headers: {
@@ -670,6 +670,100 @@ export const ApiClient = {
         deviceInfo: 'WebGL / DevGround Live Tester',
         position: '(12.5, 4.0, 0)',
       }),
+    });
+    return response.json();
+  },
+
+  // ── Wave 3 Features: Steam Audit, Wishlist Click, Beta Playtest Hub, BaaS Telemetry ──
+  auditSteamPage: async (appIdOrUrl: string): Promise<any> => {
+    const cleaned = String(appIdOrUrl || '').trim();
+    const match = cleaned.match(/(\d{4,10})/);
+    const appId = match ? match[1] : cleaned;
+    const response = await fetchWithRetry(`${BASE_URL}/steam/audit/${encodeURIComponent(appId)}`, { method: 'GET' }, 1, 15000);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data?.error || '스팀 상점 분석 실패');
+    return data;
+  },
+
+  trackDevLogWishlistClick: async (devlogId: string): Promise<{ wishlist_clicks: number }> => {
+    try {
+      const response = await fetch(`${BASE_URL}/devlogs/${devlogId}/wishlist-click`, { method: 'POST' });
+      if (!response.ok) return { wishlist_clicks: 1 };
+      return await response.json();
+    } catch {
+      return { wishlist_clicks: 1 };
+    }
+  },
+
+  getPlaytests: async (): Promise<any[]> => {
+    try {
+      const response = await fetchWithRetry(`${BASE_URL}/playtests`, { method: 'GET' }, 1, 15000);
+      if (!response.ok) return [];
+      return await response.json();
+    } catch {
+      return [];
+    }
+  },
+
+  createPlaytest: async (data: {
+    game_title: string;
+    engine?: string;
+    build_url: string;
+    thumbnail_url?: string;
+    summary?: string;
+    keys?: string;
+  }): Promise<any> => {
+    const response = await fetch(`${BASE_URL}/playtests`, {
+      method: 'POST',
+      headers: ApiClient.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '플레이테스트 등록 실패 (로그인 필요)');
+    return body;
+  },
+
+  submitPlaytestSurvey: async (
+    campaignId: number | string,
+    survey: {
+      tester_name: string;
+      fun_rating: number;
+      difficulty: string;
+      dropoff_stage: string;
+      would_recommend: boolean;
+      feedback_text: string;
+    }
+  ): Promise<any> => {
+    const response = await fetch(`${BASE_URL}/playtests/${campaignId}/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(survey),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '설문 제출에 실패했습니다.');
+    return body;
+  },
+
+  getBaasGameTelemetry: async (gameId: string): Promise<{ points: any[]; summary: { total: number; deaths: number; dropoffs: number; clears: number } }> => {
+    try {
+      const response = await fetch(`${BASE_URL}/baas/games/${encodeURIComponent(gameId)}/telemetry`, {
+        headers: ApiClient.getHeaders(),
+      });
+      if (!response.ok) return { points: [], summary: { total: 0, deaths: 0, dropoffs: 0, clears: 0 } };
+      return await response.json();
+    } catch {
+      return { points: [], summary: { total: 0, deaths: 0, dropoffs: 0, clears: 0 } };
+    }
+  },
+
+  postBaasTelemetry: async (
+    apiKey: string,
+    payload: { stage: string; eventType: 'DEATH' | 'DROPOFF' | 'CLEAR'; x: number; y: number; meta?: string }
+  ): Promise<any> => {
+    const response = await fetch(`${BASE_URL}/baas/telemetry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify(payload),
     });
     return response.json();
   },

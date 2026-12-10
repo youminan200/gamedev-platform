@@ -22,6 +22,8 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
   const [pollOptionB, setPollOptionB] = useState('');
   const [seriesTitle, setSeriesTitle] = useState('');
   const [progressPct, setProgressPct] = useState<number>(0);
+  const [postCategory, setPostCategory] = useState<string>('개발일지');
+  const [steamAppId, setSteamAppId] = useState<string>('');
   const [selectedTags, setSelectedTags] = useState<string[]>(['Unity']);
   const [isPosting, setIsPosting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -97,6 +99,8 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
         poll_option_b: pollOptionB.trim() || undefined,
         series_title: seriesTitle.trim() || undefined,
         progress_pct: progressPct > 0 ? progressPct : undefined,
+        post_category: postCategory,
+        steam_app_id: steamAppId.trim() || undefined,
         tags: selectedTags.length > 0 ? selectedTags : ['DevLog']
       });
       onPostSuccess();
@@ -117,6 +121,31 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.label}>📂 글 유형 분류 (itch.io Devlog 스타일)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+          {['개발일지', '업데이트', '포스트모템', '기술 팁', '밸런스 패치', '마케팅 팁'].map((cat) => {
+            const active = postCategory === cat;
+            return (
+              <TouchableOpacity
+                key={cat}
+                onPress={() => setPostCategory(cat)}
+                style={{
+                  backgroundColor: active ? Theme.colors.primary : Theme.colors.pillBg,
+                  borderWidth: 1.5,
+                  borderColor: active ? Theme.colors.primary : Theme.colors.border,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 4,
+                }}
+              >
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#FFF' : Theme.colors.text }}>
+                  {cat}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         <Text style={styles.label}>Title (제목)</Text>
         <NeumorphView radius={6} style={styles.inputContainer}>
           <TextInput
@@ -178,6 +207,7 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
                     onPress={() => {
                       setImageUrl(g.screenshotUrl || g.headerImage);
                       if (!demoUrl.trim() && g.steamUrl) setDemoUrl(g.steamUrl);
+                      if (!steamAppId.trim() && g.appId) setSteamAppId(String(g.appId));
                       setShowSteamPicker(false);
                     }}
                     style={{
@@ -218,6 +248,19 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
             onChangeText={setDemoUrl}
             editable={!isPosting}
             placeholder="https://... (웹 데모 또는 스토어 링크 입력 시 플레이 버튼 생성)"
+            placeholderTextColor={Theme.colors.textLight}
+            autoCapitalize="none"
+          />
+        </NeumorphView>
+
+        <Text style={styles.label}>🎮 스팀 위시리스트 위젯 임베드 App ID (선택 · 카드 하단 찜 버튼 생성)</Text>
+        <NeumorphView radius={6} style={styles.inputContainer}>
+          <TextInput
+            style={styles.input}
+            value={steamAppId}
+            onChangeText={setSteamAppId}
+            editable={!isPosting}
+            placeholder="스팀 App ID 또는 스토어 URL (예: 2828020)"
             placeholderTextColor={Theme.colors.textLight}
             autoCapitalize="none"
           />
