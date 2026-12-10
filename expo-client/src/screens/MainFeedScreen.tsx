@@ -1336,7 +1336,18 @@ public class EnemyFollowOptimized : MonoBehaviour
               {/* 스쿼드 생성 빠른 입력 바 */}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', backgroundColor: Theme.colors.background, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: Theme.colors.border }}>
                 <TextInput
-                  style={[styles.chatInput, { flex: 1, minWidth: 200 }]}
+                  style={{
+                    flex: 1,
+                    minWidth: 200,
+                    backgroundColor: Theme.colors.surface,
+                    color: Theme.colors.text,
+                    borderWidth: 1,
+                    borderColor: Theme.colors.border,
+                    borderRadius: 6,
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    fontSize: 12.5,
+                  }}
                   value={squadTitle}
                   onChangeText={setSquadTitle}
                   placeholder="스쿼드/프로젝트 이름 (예: 픽셀 뱀서라이크 48H 팀)"
@@ -1369,17 +1380,12 @@ public class EnemyFollowOptimized : MonoBehaviour
                     if (!squadTitle.trim() || squadSubmitting) return;
                     setSquadSubmitting(true);
                     try {
-                      const created = await ApiClient.createJamSquad({
+                      const updatedSquads = await ApiClient.createJamSquad({
                         title: squadTitle.trim(),
                         engine: squadEngine,
-                        slots: [
-                          { role: '프로그래머', member: username },
-                          { role: '도트/아트', member: null },
-                          { role: '사운드', member: null },
-                          { role: '기획', member: null },
-                        ],
+                        leader: username,
                       });
-                      setJamSquads((prev) => [created, ...prev]);
+                      if (Array.isArray(updatedSquads)) setJamSquads(updatedSquads);
                       setSquadTitle('');
                     } catch (err: any) {
                       setJamErrorMsg(err?.message || '스쿼드 생성 실패');
@@ -1398,7 +1404,7 @@ public class EnemyFollowOptimized : MonoBehaviour
               {/* 스쿼드 카드 목록 */}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
                 {jamSquads.map((sq: any) => {
-                  let parsedSlots: Array<{ role: string; member: string | null }> = [];
+                  let parsedSlots: Array<{ role: string; filledBy?: string | null; member?: string | null }> = [];
                   try {
                     parsedSlots = typeof sq.slots_json === 'string' ? JSON.parse(sq.slots_json) : (sq.slots || []);
                   } catch {}
@@ -1431,7 +1437,8 @@ public class EnemyFollowOptimized : MonoBehaviour
                       </Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                         {parsedSlots.map((slot) => {
-                          const isFilled = Boolean(slot.member);
+                          const filledMember = slot.filledBy ?? slot.member ?? null;
+                          const isFilled = Boolean(filledMember);
                           const joinKey = `${sq.id}:${slot.role}`;
                           return (
                             <TouchableOpacity
@@ -1444,7 +1451,7 @@ public class EnemyFollowOptimized : MonoBehaviour
                                 }
                                 setJoiningSquadKey(joinKey);
                                 try {
-                                  const res = await ApiClient.joinJamSquad(sq.id, slot.role);
+                                  const res = await ApiClient.joinJamSquad(String(sq.id), slot.role, username);
                                   if (res?.squad) {
                                     setJamSquads((prev) => prev.map((item) => (String(item.id) === String(sq.id) ? res.squad : item)));
                                   }
@@ -1467,7 +1474,7 @@ public class EnemyFollowOptimized : MonoBehaviour
                                 {joiningSquadKey === joinKey
                                   ? '처리 중...'
                                   : isFilled
-                                    ? `✓ ${slot.role}: @${slot.member}`
+                                    ? `✓ ${slot.role}: @${filledMember}`
                                     : `+ [${slot.role}] 지원하기`}
                               </Text>
                             </TouchableOpacity>
