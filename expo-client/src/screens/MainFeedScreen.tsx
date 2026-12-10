@@ -53,6 +53,14 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [jamUrl, setJamUrl] = useState('');
   const [jamTheme, setJamTheme] = useState('1-Bit Dungeon · 단 하나의 버튼만 쓰는 중력 반전 던전');
   const [jamSecLeft, setJamSecLeft] = useState(114852);
+  const [jamRatingTargetId, setJamRatingTargetId] = useState<string | null>(null);
+  const [jamFunInput, setJamFunInput] = useState<number>(5);
+  const [jamJuiceInput, setJamJuiceInput] = useState<number>(5);
+  const [jamArtInput, setJamArtInput] = useState<number>(5);
+  const [jamSfxInput, setJamSfxInput] = useState<number>(5);
+  const [jamSubmitting, setJamSubmitting] = useState<boolean>(false);
+  const [jamVotingId, setJamVotingId] = useState<string | null>(null);
+  const [jamErrorMsg, setJamErrorMsg] = useState<string | null>(null);
   const [qaCreditPassIssued, setQaCreditPassIssued] = useState(false);
 
   useEffect(() => {
@@ -633,6 +641,9 @@ public class EnemyFollowOptimized : MonoBehaviour
   const [, setVisitStats] = useState<{ today: number; total: number }>({ today: 0, total: 0 });
   const [shouts, setShouts] = useState<any[]>([]);
   const [shoutText, setShoutText] = useState('');
+  const [shoutRole, setShoutRole] = useState<string>('Unity');
+  const [onlineDevCount, setOnlineDevCount] = useState<number>(1);
+  const [sseConnected, setSseConnected] = useState<boolean>(false);
   const [sendingShout, setSendingShout] = useState(false);
   const [steamUpcoming, setSteamUpcoming] = useState<any[]>([]);
   const [steamGenreFilter, setSteamGenreFilter] = useState<string>('전체');
@@ -655,12 +666,46 @@ public class EnemyFollowOptimized : MonoBehaviour
     ApiClient.getShoutbox().then(setShouts).catch(() => {});
     ApiClient.getSteamUpcomingGames().then(setSteamUpcoming).catch(() => {});
     ApiClient.getHealthInfo().then(setServerHealth).catch(() => {});
+    const voterKey = ApiClient.getClientVoterKey();
+    ApiClient.getJamEntries(voterKey).then((list) => {
+      if (Array.isArray(list) && list.length > 0) {
+        setJamEntries(list);
+        setVotedJamIds(list.filter((e: any) => e.voted).map((e: any) => String(e.id)));
+      }
+    }).catch(() => {});
     fetch('https://gamedev-platform.onrender.com/api/system-status?track=0')
       .then((r) => r.json())
       .then((d) => {
         if (d.today_visits !== undefined) setVisitStats({ today: d.today_visits, total: d.total_visits });
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof EventSource === 'undefined') return;
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource(ApiClient.getShoutboxStreamUrl());
+      es.onopen = () => setSseConnected(true);
+      es.onmessage = (evt) => {
+        try {
+          const payload = JSON.parse(evt.data);
+          if (typeof payload.onlineCount === 'number') {
+            setOnlineDevCount(Math.max(1, payload.onlineCount));
+          }
+          if (Array.isArray(payload.items)) {
+            setShouts(payload.items);
+          }
+          setSseConnected(true);
+        } catch {}
+      };
+      es.onerror = () => {
+        setSseConnected(false);
+      };
+    } catch {}
+    return () => {
+      if (es) es.close();
+    };
   }, []);
 
   useEffect(() => {
@@ -1036,37 +1081,51 @@ public class EnemyFollowOptimized : MonoBehaviour
                   style={{ flex: 1, minWidth: 160, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 7, color: Theme.colors.text, fontSize: 13 }}
                 />
                 <TouchableOpacity
-                  onPress={() => {
-                    if (!jamTitle.trim()) return;
-                    setJamEntries(prev => [{
-                      id: `jam-${Date.now()}`,
+                  disabled={jamSubmitting}
+                  onPress={async () => {
+                    if (!jamTitle.trim() || jamSubmitting) return;
+                    setJamErrorMsg(null);
+                    setJamSubmitting(true);
+                    const payload = {
+                      theme: jamTheme,
                       title: jamTitle.trim(),
                       author: username || 'IndieDev',
                       engine: jamEngine.trim() || 'Unity',
                       url: jamUrl.trim() || 'https://itch.io',
-                      votes: 1,
-                      desc: `[테마: ${jamTheme.split('·')[0].trim()}] 방금 출품된 48시간 게임잼 프로토타입입니다.`,
-                      funScore: 5.0,
-                      juiceScore: 4.9,
-                      artScore: 4.8,
-                      soundScore: 4.8,
-                    }, ...prev]);
-                    setJamTitle('');
-                    setJamUrl('');
+                      desc: `[테마: ${jamTheme.split('·')[0].trim()}] 48시간 게임잼 프로토타입 출품작입니다.`,
+                    };
+                    try {
+                      const updatedList = await ApiClient.createJamEntry(payload);
+                      if (Array.isArray(updatedList) && updatedList.length > 0) {
+                        setJamEntries(updatedList);
+                      }
+                      setJamTitle('');
+                      setJamUrl('');
+                    } catch (err: any) {
+                      setJamErrorMsg(err?.message || '출품 등록 중 오류가 발생했습니다.');
+                    } finally {
+                      setJamSubmitting(false);
+                    }
                   }}
-                  style={[styles.playAction, { paddingHorizontal: 14, backgroundColor: '#F59E0B' }]}
+                  style={[styles.playAction, { paddingHorizontal: 14, backgroundColor: '#FF6B2C', opacity: jamSubmitting ? 0.65 : 1 }]}
                 >
-                  <Text style={[styles.playActionText, { color: '#11131C', fontWeight: '900' }]}>⚡ 아레나 출품하기</Text>
+                  <Text style={[styles.playActionText, { color: '#FFFFFF', fontWeight: '900' }]}>
+                    {jamSubmitting ? '등록 중...' : '⚡ DB 아레나 출품하기'}
+                  </Text>
                 </TouchableOpacity>
               </View>
+              {jamErrorMsg ? (
+                <Text style={{ fontSize: 11.5, color: '#F43F5E', fontWeight: '700' }}>{jamErrorMsg}</Text>
+              ) : null}
             </View>
             {[...jamEntries].sort((a, b) => b.votes - a.votes).map((entry, idx) => {
-              const voted = votedJamIds.includes(entry.id);
+              const voted = votedJamIds.includes(String(entry.id));
+              const isRatingOpen = jamRatingTargetId === String(entry.id);
               const rankMedal = idx === 0 ? '🥇 1위' : idx === 1 ? '🥈 2위' : idx === 2 ? '🥉 3위' : `#${idx + 1}`;
               return (
-                <View key={entry.id} style={{ backgroundColor: Theme.colors.surface, borderWidth: 1.5, borderColor: idx === 0 ? '#F59E0B' : Theme.colors.border, borderRadius: 6, padding: 14, gap: 8 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                    <View style={{ flex: 1, gap: 4 }}>
+                <View key={entry.id} style={{ backgroundColor: Theme.colors.surface, borderWidth: 1.5, borderColor: idx === 0 ? '#F59E0B' : Theme.colors.border, borderRadius: 10, padding: 14, gap: 8 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <View style={{ flex: 1, minWidth: 200, gap: 4 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <View style={{ backgroundColor: idx === 0 ? '#FEF3C7' : Theme.colors.pillBg, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
                           <Text style={{ fontSize: 11, fontWeight: '900', color: idx === 0 ? '#B45309' : Theme.colors.text }}>{rankMedal}</Text>
@@ -1079,29 +1138,104 @@ public class EnemyFollowOptimized : MonoBehaviour
                       <Text style={{ fontSize: 12.5, color: Theme.colors.textLight }}>{entry.desc} · by @{entry.author}</Text>
                     </View>
                     <TouchableOpacity
+                      disabled={voted}
                       onPress={() => {
                         if (voted) return;
-                        setVotedJamIds(prev => [...prev, entry.id]);
-                        setJamEntries(prev => prev.map(item => item.id === entry.id ? { ...item, votes: item.votes + 1 } : item));
+                        setJamErrorMsg(null);
+                        setJamRatingTargetId(isRatingOpen ? null : String(entry.id));
                       }}
                       style={{
-                        backgroundColor: voted ? '#10B981' : Theme.colors.primary,
+                        backgroundColor: voted ? '#22C55E' : isRatingOpen ? '#00E5FF' : Theme.colors.primary,
                         paddingHorizontal: 12,
                         paddingVertical: 8,
-                        borderRadius: 6,
+                        borderRadius: 8,
                       }}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFF' }}>
-                        {voted ? `✅ 투표완료 (${entry.votes}표)` : `🔥 아레나 투표 (${entry.votes}표)`}
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: isRatingOpen && !voted ? '#0B0F16' : '#FFF' }}>
+                        {voted ? `✅ 투표완료 (${entry.votes}표)` : isRatingOpen ? '✕ 평점 창 닫기' : `🔥 4축 평가·투표 (${entry.votes}표)`}
                       </Text>
                     </TouchableOpacity>
                   </View>
+
+                  {isRatingOpen && !voted && (
+                    <View style={{ backgroundColor: Theme.colors.insetBg, borderWidth: 1, borderColor: Theme.colors.primary, borderRadius: 8, padding: 12, gap: 8 }}>
+                      <Text style={{ fontSize: 11.5, fontWeight: '900', color: Theme.colors.accent, fontFamily: 'monospace' }}>
+                        [4축 아레나 실평가 · 선택 후 투표 완료]
+                      </Text>
+                      {[
+                        { label: '💡 참신성 (FUN)', val: jamFunInput, set: setJamFunInput, color: '#F59E0B' },
+                        { label: '💥 타격감 (JUICE)', val: jamJuiceInput, set: setJamJuiceInput, color: '#FF6B2C' },
+                        { label: '🎨 도트/아트 (ART)', val: jamArtInput, set: setJamArtInput, color: '#A855F7' },
+                        { label: '🎵 사운드 (SFX)', val: jamSfxInput, set: setJamSfxInput, color: '#22C55E' },
+                      ].map((axis) => (
+                        <View key={axis.label} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: axis.color, width: 135 }}>{axis.label}</Text>
+                          <View style={{ flexDirection: 'row', gap: 4 }}>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <TouchableOpacity
+                                key={n}
+                                onPress={() => axis.set(n)}
+                                style={{
+                                  width: 28,
+                                  height: 26,
+                                  borderRadius: 5,
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  backgroundColor: axis.val === n ? axis.color : Theme.colors.surface,
+                                  borderWidth: 1,
+                                  borderColor: axis.val === n ? axis.color : Theme.colors.border,
+                                }}
+                              >
+                                <Text style={{ fontSize: 11, fontWeight: '900', color: axis.val === n ? '#0B0F16' : Theme.colors.text }}>{n}</Text>
+                              </TouchableOpacity>
+                            ))}
+                          </View>
+                        </View>
+                      ))}
+                      <TouchableOpacity
+                        disabled={jamVotingId === String(entry.id)}
+                        onPress={async () => {
+                          setJamVotingId(String(entry.id));
+                          setJamErrorMsg(null);
+                          try {
+                            const res = await ApiClient.voteJamEntry(String(entry.id), {
+                              voterKey: ApiClient.getClientVoterKey(),
+                              fun: jamFunInput,
+                              juice: jamJuiceInput,
+                              art: jamArtInput,
+                              sfx: jamSfxInput,
+                            });
+                            setVotedJamIds((prev) => [...prev, String(entry.id)]);
+                            setJamRatingTargetId(null);
+                            if (res?.entry) {
+                              setJamEntries((prev) => prev.map((it) => (String(it.id) === String(entry.id) ? res.entry : it)));
+                            }
+                          } catch (err: any) {
+                            if (/이미 투표/.test(err?.message || '')) {
+                              setVotedJamIds((prev) => [...prev, String(entry.id)]);
+                              setJamRatingTargetId(null);
+                            } else {
+                              setJamErrorMsg(err?.message || '투표 실패');
+                            }
+                          } finally {
+                            setJamVotingId(null);
+                          }
+                        }}
+                        style={{ backgroundColor: '#22C55E', paddingVertical: 9, borderRadius: 6, alignItems: 'center', marginTop: 2 }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                          {jamVotingId === String(entry.id) ? '서버 저장 중...' : '✅ 4축 평가 DB 등록 & +1표'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
                   {/* 4대 부문 실시간 평점 바 */}
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: Theme.colors.border }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTopWidth: 1, borderTopColor: Theme.colors.border }}>
                     <Text style={{ fontSize: 11, fontWeight: '700', color: '#F59E0B' }}>💡 참신성 ★{(entry as any).funScore || 4.9}</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#EC4899' }}>💥 타격감 ★{(entry as any).juiceScore || 4.8}</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#6366F1' }}>🎨 도트/아트 ★{(entry as any).artScore || 4.9}</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#10B981' }}>🎵 사운드 ★{(entry as any).soundScore || 4.7}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#FF6B2C' }}>💥 타격감 ★{(entry as any).juiceScore || 4.8}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#A855F7' }}>🎨 도트/아트 ★{(entry as any).artScore || 4.9}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#22C55E' }}>🎵 사운드 ★{(entry as any).soundScore || 4.7}</Text>
                   </View>
                 </View>
               );
@@ -1171,31 +1305,63 @@ public class EnemyFollowOptimized : MonoBehaviour
             </View>
           </View>
 
-          {/* ● LIVE DEV CHAT // 실시간 개발자 펄스 */}
+          {/* ● LIVE DEV CHAT // 실시간 SSE 개발자 펄스 */}
           <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 12, padding: 12, marginBottom: 14, gap: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
               <Text style={{ fontSize: 12, fontWeight: '900', color: Theme.colors.primary, fontFamily: 'monospace' }}>
-                ● LIVE_DEV_CHAT // 한줄 개발 현황 톡
+                ● LIVE_DEV_CHAT // 실시간 개발자 톡
               </Text>
-              <Text style={{ fontSize: 10.5, fontWeight: '700', color: Theme.colors.emerald, fontFamily: 'monospace' }}>
-                REALTIME PULSE
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderWidth: 1, borderColor: '#22C55E', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '900', color: Theme.colors.emerald, fontFamily: 'monospace' }}>
+                    🟢 {onlineDevCount}명 접속 · {sseConnected ? 'SSE LIVE' : 'SYNC'}
+                  </Text>
+                </View>
+              </View>
             </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
+              {['Unity', 'Unreal', 'Godot', 'C#', 'VFX', 'ART', 'SFX'].map((r) => {
+                const activeR = shoutRole === r;
+                return (
+                  <TouchableOpacity
+                    key={r}
+                    onPress={() => setShoutRole(r)}
+                    style={{
+                      backgroundColor: activeR ? Theme.colors.primary : Theme.colors.pillBg,
+                      borderWidth: 1,
+                      borderColor: activeR ? Theme.colors.primary : Theme.colors.border,
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 6,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: activeR ? '#FFF' : Theme.colors.textLight, fontFamily: 'monospace' }}>
+                      [{r}]
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
             <View style={{ backgroundColor: Theme.colors.insetBg, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, gap: 4 }}>
-              {(shouts.length > 0 ? shouts.slice(0, 3) : [
-                { id: 'seed-1', nickname: 'ShaderWizard', message: 'Unity 6 ObjectPool GC Alloc 0B 튜닝 완료!' },
-                { id: 'seed-2', nickname: 'PixelKnight', message: '보스 2페이즈 패링 히트스톱 테스트 중입니다 🔥' },
-              ]).map((s: any) => (
-                <Text key={s.id} numberOfLines={1} style={{ fontSize: 11.5, color: Theme.colors.text, fontFamily: 'monospace' }}>
-                  <Text style={{ fontWeight: '900', color: Theme.colors.accent }}>@{s.nickname}: </Text>
-                  {s.message}
-                </Text>
-              ))}
+              {(shouts.length > 0 ? shouts.slice(0, 4) : [
+                { id: 'seed-1', nickname: 'ShaderWizard', role: 'C#', message: 'Unity 6 ObjectPool GC Alloc 0B 튜닝 완료!' },
+                { id: 'seed-2', nickname: 'PixelKnight', role: 'VFX', message: '보스 2페이즈 패링 히트스톱 테스트 중입니다 🔥' },
+              ]).map((s: any) => {
+                const roleTag = String(s.role || 'DEV');
+                const roleColor = roleTag === 'VFX' || roleTag === 'Unreal' ? '#A855F7' : roleTag === 'ART' || roleTag === 'SFX' ? '#FF6B2C' : '#00E5FF';
+                return (
+                  <Text key={s.id} numberOfLines={1} style={{ fontSize: 11.5, color: Theme.colors.text, fontFamily: 'monospace' }}>
+                    <Text style={{ fontWeight: '900', color: roleColor }}>[{roleTag}] </Text>
+                    <Text style={{ fontWeight: '900', color: Theme.colors.accent }}>@{s.nickname}: </Text>
+                    {s.message}
+                  </Text>
+                );
+              })}
             </View>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <TextInput
                 style={{ flex: 1, backgroundColor: Theme.colors.insetBg, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12, color: Theme.colors.text, fontFamily: 'monospace' }}
-                placeholder="> 지금 만들고 있는 기능이나 한줄 공유..."
+                placeholder={`> [${shoutRole}] 지금 만들고 있는 기능 한줄 공유...`}
                 placeholderTextColor={Theme.colors.textLight}
                 value={shoutText}
                 onChangeText={setShoutText}
@@ -1206,7 +1372,7 @@ public class EnemyFollowOptimized : MonoBehaviour
                   if (!shoutText.trim()) return;
                   try {
                     setSendingShout(true);
-                    const list = await ApiClient.postShoutbox(username || 'INDIE_DEV', shoutText.trim());
+                    const list = await ApiClient.postShoutbox(username || 'INDIE_DEV', shoutText.trim(), shoutRole);
                     if (list.length > 0) setShouts(list);
                     setShoutText('');
                   } catch {} finally {

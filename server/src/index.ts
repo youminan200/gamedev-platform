@@ -1146,17 +1146,69 @@ app.post('/admin/delete-showcase/:id', (req, res) => {
   res.redirect('/admin');
 });
 
+try { db.exec("ALTER TABLE shoutbox ADD COLUMN role TEXT DEFAULT 'DEV';"); } catch {}
+
+const shoutboxSseClients = new Set<express.Response>();
+const ALLOWED_CHAT_ROLES = new Set(['Unity', 'Unreal', 'Godot', 'C#', 'VFX', 'ART', 'SFX', 'DEV']);
+
+const getLatestShoutboxItems = () =>
+  db.prepare("SELECT id, nickname, message, COALESCE(role, 'DEV') as role, created_at FROM shoutbox ORDER BY id DESC LIMIT 20").all();
+
+const broadcastShoutboxEvent = (payload: any) => {
+  const frame = `data: ${JSON.stringify(payload)}\n\n`;
+  for (const client of Array.from(shoutboxSseClients)) {
+    try {
+      client.write(frame);
+    } catch {
+      shoutboxSseClients.delete(client);
+    }
+  }
+};
+
+app.get('/api/shoutbox/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  (res as any).flushHeaders?.();
+
+  shoutboxSseClients.add(res);
+  const items = getLatestShoutboxItems();
+  try {
+    res.write(`data: ${JSON.stringify({ type: 'init', onlineCount: shoutboxSseClients.size, items })}\n\n`);
+  } catch {}
+
+  broadcastShoutboxEvent({ type: 'presence', onlineCount: shoutboxSseClients.size });
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': keepalive\n\n');
+    } catch {
+      clearInterval(heartbeat);
+      shoutboxSseClients.delete(res);
+    }
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    shoutboxSseClients.delete(res);
+    broadcastShoutboxEvent({ type: 'presence', onlineCount: Math.max(1, shoutboxSseClients.size) });
+  });
+});
+
 app.get('/api/shoutbox', (_req, res) => {
-  const items = db.prepare('SELECT id, nickname, message, created_at FROM shoutbox ORDER BY id DESC LIMIT 15').all();
-  res.json(items);
+  res.json(getLatestShoutboxItems());
 });
 
 app.post('/api/shoutbox', (req, res) => {
   const nickname = String(req.body?.nickname || '익명 개발자').trim().slice(0, 24) || '익명 개발자';
   const message = String(req.body?.message || '').trim().slice(0, 140);
+  const rawRole = String(req.body?.role || 'DEV').trim();
+  const role = ALLOWED_CHAT_ROLES.has(rawRole) ? rawRole : 'DEV';
   if (!message) return res.status(400).json({ error: 'message required' });
-  db.prepare('INSERT INTO shoutbox (nickname, message) VALUES (?, ?)').run(nickname, message);
-  const items = db.prepare('SELECT id, nickname, message, created_at FROM shoutbox ORDER BY id DESC LIMIT 15').all();
+  db.prepare('INSERT INTO shoutbox (nickname, message, role) VALUES (?, ?, ?)').run(nickname, message, role);
+  const items = getLatestShoutboxItems();
+  broadcastShoutboxEvent({ type: 'message', onlineCount: Math.max(1, shoutboxSseClients.size), items });
   res.status(201).json(items);
 });
 
@@ -2025,6 +2077,24 @@ app.post('/api/devlogs/:id/wishlist-click', (req, res) => {
   res.json({ wishlist_clicks: row?.wishlist_clicks || 1 });
 });
 
+app.post('/api/devlogs/:id/demo-play', (req, res) => {
+  const { seconds, isStart } = req.body || {};
+  const addSec = Math.min(3600, Math.max(0, Math.round(Number(seconds) || 0)));
+  const incPlay = isStart === true || addSec === 0 ? 1 : 0;
+  db.prepare(
+    'UPDATE devlogs SET demo_plays = COALESCE(demo_plays, 0) + ?, demo_play_seconds = COALESCE(demo_play_seconds, 0) + ? WHERE id = ?'
+  ).run(incPlay, addSec, req.params.id);
+  const row = db.prepare('SELECT demo_plays, demo_play_seconds FROM devlogs WHERE id = ?').get(req.params.id) as any;
+  const plays = Number(row?.demo_plays || 1);
+  const totalSec = Number(row?.demo_play_seconds || 0);
+  res.json({
+    id: String(req.params.id),
+    demo_plays: plays,
+    demo_play_seconds: totalSec,
+    avg_seconds: plays > 0 ? Math.round(totalSec / plays) : 0,
+  });
+});
+
 app.get('/api/steam/audit/:appId', async (req, res) => {
   const raw = String(req.params.appId || '').trim();
   const match = raw.match(/(\d{4,10})/);
@@ -2130,6 +2200,8 @@ try { db.exec('ALTER TABLE devlogs ADD COLUMN steam_app_id TEXT;'); } catch {}
 try { db.exec('ALTER TABLE devlogs ADD COLUMN wishlist_clicks INTEGER DEFAULT 0;'); } catch {}
 try { db.exec('ALTER TABLE devlogs ADD COLUMN series_title TEXT;'); } catch {}
 try { db.exec('ALTER TABLE devlogs ADD COLUMN progress_pct INTEGER DEFAULT 0;'); } catch {}
+try { db.exec('ALTER TABLE devlogs ADD COLUMN demo_plays INTEGER DEFAULT 0;'); } catch {}
+try { db.exec('ALTER TABLE devlogs ADD COLUMN demo_play_seconds INTEGER DEFAULT 0;'); } catch {}
 try {
   db.prepare("UPDATE devlogs SET series_title = 'Shadow Dungeon 개발기', progress_pct = 75 WHERE id = 1 AND (series_title IS NULL OR series_title = '')").run();
   db.prepare("UPDATE devlogs SET series_title = 'Cozy Pixel Valley 일지', progress_pct = 60 WHERE id = 3 AND (series_title IS NULL OR series_title = '')").run();
@@ -2532,6 +2604,137 @@ app.post('/api/presskits', (req, res) => {
   const saved = db.prepare('SELECT * FROM presskits WHERE slug = ?').get(slug) as any;
   const publicUrl = `https://gamedev-platform.onrender.com/api/presskits/${encodeURIComponent(slug)}?format=html`;
   return res.status(201).json({ ok: true, slug, publicUrl, presskit: saved });
+});
+
+// ── Wave 5: 48H Live Game Jam Persistence & 4-Axis (FUN/JUICE/ART/SFX) Voting ──
+db.exec(`
+  CREATE TABLE IF NOT EXISTS jam_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    theme TEXT DEFAULT '1-Bit Dungeon · 단 하나의 버튼만 쓰는 중력 반전 던전',
+    title TEXT NOT NULL,
+    author TEXT NOT NULL,
+    engine TEXT DEFAULT 'Unity',
+    play_url TEXT,
+    description TEXT,
+    votes INTEGER DEFAULT 1,
+    fun_sum REAL DEFAULT 5,
+    juice_sum REAL DEFAULT 5,
+    art_sum REAL DEFAULT 5,
+    sfx_sum REAL DEFAULT 5,
+    rating_count INTEGER DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS jam_votes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry_id INTEGER NOT NULL,
+    voter_key TEXT NOT NULL,
+    fun_score INTEGER DEFAULT 5,
+    juice_score INTEGER DEFAULT 5,
+    art_score INTEGER DEFAULT 5,
+    sfx_score INTEGER DEFAULT 5,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(entry_id, voter_key)
+  );
+`);
+
+try {
+  const jamCount = (db.prepare('SELECT COUNT(*) as c FROM jam_entries').get() as any).c;
+  if (jamCount === 0) {
+    const insJam = db.prepare(`
+      INSERT INTO jam_entries (theme, title, author, engine, play_url, description, votes, fun_sum, juice_sum, art_sum, sfx_sum, rating_count)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insJam.run('1-Bit Dungeon · 단 하나의 버튼만 쓰는 중력 반전 던전', '1-Bit Crypt', 'PixelKnight', 'Godot 4', 'https://itch.io/games/html5', '단색 도트만으로 구현한 1버튼 턴제 중력 던전 크롤러', 14, 68.6, 67.2, 70.0, 65.8, 14);
+    insJam.run('1-Bit Dungeon · 단 하나의 버튼만 쓰는 중력 반전 던전', 'Dash & Parry', 'ShaderWizard', 'Unity WebGL', 'https://itch.io/games/tag-roguelike', '48시간 만에 제작한 보스 러시 저스트 패링 프로토타입', 9, 43.2, 45.0, 41.4, 43.2, 9);
+    insJam.run('1-Bit Dungeon · 단 하나의 버튼만 쓰는 중력 반전 던전', 'Gravity Flip Vending', 'NeonSlime', 'Unity 6', 'https://itch.io', '중력이 거꾸로 흐르는 던전 자판기 디펜스', 7, 32.9, 32.2, 33.6, 31.5, 7);
+  }
+} catch {}
+
+const formatJamEntry = (row: any, votedIds: Set<string>) => {
+  const cnt = Math.max(1, Number(row.rating_count || 1));
+  return {
+    id: String(row.id),
+    theme: row.theme || '',
+    title: row.title,
+    author: row.author,
+    engine: row.engine || 'Unity',
+    url: row.play_url || 'https://itch.io',
+    desc: row.description || '',
+    votes: Number(row.votes || 0),
+    funScore: Number((Number(row.fun_sum || 5) / cnt).toFixed(1)),
+    juiceScore: Number((Number(row.juice_sum || 5) / cnt).toFixed(1)),
+    artScore: Number((Number(row.art_sum || 5) / cnt).toFixed(1)),
+    soundScore: Number((Number(row.sfx_sum || 5) / cnt).toFixed(1)),
+    ratingCount: cnt,
+    voted: votedIds.has(String(row.id)),
+  };
+};
+
+app.get('/api/jams/entries', (req, res) => {
+  const voter = String(req.query?.voter || '').trim().slice(0, 80);
+  const votedIds = new Set<string>();
+  if (voter) {
+    const vRows = db.prepare('SELECT entry_id FROM jam_votes WHERE voter_key = ?').all(voter) as any[];
+    vRows.forEach((v) => votedIds.add(String(v.entry_id)));
+  }
+  const rows = db.prepare('SELECT * FROM jam_entries ORDER BY votes DESC, id DESC LIMIT 40').all() as any[];
+  res.json(rows.map((r) => formatJamEntry(r, votedIds)));
+});
+
+app.post('/api/jams/entries', (req, res) => {
+  const { theme, title, author, engine, url, desc } = req.body || {};
+  const cleanTitle = String(title || '').trim().slice(0, 80);
+  if (!cleanTitle) return res.status(400).json({ error: 'title required' });
+  const cleanAuthor = String(author || 'IndieDev').trim().slice(0, 40) || 'IndieDev';
+  const cleanEngine = String(engine || 'Unity').trim().slice(0, 30) || 'Unity';
+  const cleanUrl = safeExternalHref(url) || 'https://itch.io';
+  const cleanTheme = String(theme || '1-Bit Dungeon').trim().slice(0, 120);
+  const cleanDesc = String(desc || `[테마: ${cleanTheme.split('·')[0].trim()}] 48시간 게임잼 프로토타입`).trim().slice(0, 240);
+
+  db.prepare(`
+    INSERT INTO jam_entries (theme, title, author, engine, play_url, description, votes, fun_sum, juice_sum, art_sum, sfx_sum, rating_count)
+    VALUES (?, ?, ?, ?, ?, ?, 1, 5, 5, 5, 5, 1)
+  `).run(cleanTheme, cleanTitle, cleanAuthor, cleanEngine, cleanUrl, cleanDesc);
+
+  const rows = db.prepare('SELECT * FROM jam_entries ORDER BY votes DESC, id DESC LIMIT 40').all() as any[];
+  res.status(201).json(rows.map((r) => formatJamEntry(r, new Set<string>())));
+});
+
+app.post('/api/jams/entries/:id/vote', (req, res) => {
+  const entryId = Number(req.params.id);
+  const entry: any = db.prepare('SELECT * FROM jam_entries WHERE id = ?').get(entryId);
+  if (!entry) return res.status(404).json({ error: 'Jam entry not found' });
+
+  const voterKey = String(req.body?.voterKey || req.ip || 'anon').trim().slice(0, 80);
+  const existing = db.prepare('SELECT id FROM jam_votes WHERE entry_id = ? AND voter_key = ?').get(entryId, voterKey);
+  if (existing) {
+    return res.status(409).json({ error: '이미 투표하신 작품입니다.' });
+  }
+
+  const clampScore = (v: any) => Math.min(5, Math.max(1, Math.round(Number(v) || 5)));
+  const fun = clampScore(req.body?.fun);
+  const juice = clampScore(req.body?.juice);
+  const art = clampScore(req.body?.art);
+  const sfx = clampScore(req.body?.sfx);
+
+  db.prepare(
+    'INSERT INTO jam_votes (entry_id, voter_key, fun_score, juice_score, art_score, sfx_score) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(entryId, voterKey, fun, juice, art, sfx);
+
+  db.prepare(`
+    UPDATE jam_entries
+    SET votes = COALESCE(votes, 0) + 1,
+        fun_sum = COALESCE(fun_sum, 0) + ?,
+        juice_sum = COALESCE(juice_sum, 0) + ?,
+        art_sum = COALESCE(art_sum, 0) + ?,
+        sfx_sum = COALESCE(sfx_sum, 0) + ?,
+        rating_count = COALESCE(rating_count, 0) + 1
+    WHERE id = ?
+  `).run(fun, juice, art, sfx, entryId);
+
+  const updated = db.prepare('SELECT * FROM jam_entries WHERE id = ?').get(entryId);
+  res.json({ ok: true, entry: formatJamEntry(updated, new Set([String(entryId)])) });
 });
 
 db.exec(`

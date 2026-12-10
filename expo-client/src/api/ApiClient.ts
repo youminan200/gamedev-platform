@@ -499,11 +499,13 @@ export const ApiClient = {
     return await response.json();
   },
 
-  postShoutbox: async (nickname: string, message: string): Promise<any[]> => {
+  getShoutboxStreamUrl: (): string => `${BASE_URL}/shoutbox/stream`,
+
+  postShoutbox: async (nickname: string, message: string, role = 'DEV'): Promise<any[]> => {
     const response = await fetch(`${BASE_URL}/shoutbox`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nickname, message }),
+      body: JSON.stringify({ nickname, message, role }),
     });
     if (!response.ok) return [];
     return await response.json();
@@ -906,7 +908,83 @@ export const ApiClient = {
     const response = await fetchWithRetry(`${BASE_URL}/users/${username}`, { headers: ApiClient.getHeaders() });
     if (!response.ok) throw new Error('Failed to fetch user profile');
     return response.json();
-  }
+  },
+
+  getClientVoterKey: (): string => {
+    const uname = ApiClient.getUsername();
+    if (uname) return `u_${uname}`;
+    let key = getStorageItem('devground_voter_key');
+    if (!key) {
+      key = `anon_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      setStorageItem('devground_voter_key', key);
+    }
+    return key;
+  },
+
+  trackDevLogDemoPlay: async (
+    devlogId: string,
+    seconds: number,
+    isStart = false
+  ): Promise<{ demo_plays: number; demo_play_seconds: number; avg_seconds: number }> => {
+    try {
+      const response = await fetch(`${BASE_URL}/devlogs/${encodeURIComponent(devlogId)}/demo-play`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seconds, isStart }),
+      });
+      if (!response.ok) return { demo_plays: 1, demo_play_seconds: seconds, avg_seconds: seconds };
+      return await response.json();
+    } catch {
+      return { demo_plays: 1, demo_play_seconds: seconds, avg_seconds: seconds };
+    }
+  },
+
+  getJamEntries: async (voterKey?: string): Promise<any[]> => {
+    try {
+      const q = voterKey ? `?voter=${encodeURIComponent(voterKey)}` : '';
+      const response = await fetchWithRetry(`${BASE_URL}/jams/entries${q}`, { method: 'GET' }, 1, 12000);
+      if (!response.ok) return [];
+      return await response.json();
+    } catch {
+      return [];
+    }
+  },
+
+  createJamEntry: async (data: {
+    theme?: string;
+    title: string;
+    author?: string;
+    engine?: string;
+    url?: string;
+    desc?: string;
+  }): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/jams/entries`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err?.error || '게임잼 출품 등록 실패');
+    }
+    return await response.json();
+  },
+
+  voteJamEntry: async (
+    entryId: string,
+    payload: { voterKey: string; fun: number; juice: number; art: number; sfx: number }
+  ): Promise<{ ok: boolean; entry?: any; error?: string }> => {
+    const response = await fetch(`${BASE_URL}/jams/entries/${encodeURIComponent(entryId)}/vote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(body?.error || '투표 처리 실패');
+    }
+    return body;
+  },
 };
 
 // 앱/웹 로드 시 백그라운드로 Render 24시간 서버 웜업 (콜드 스타트 지연 완화)

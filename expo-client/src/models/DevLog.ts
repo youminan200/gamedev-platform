@@ -14,6 +14,8 @@ export interface DevLog {
   post_category?: string;
   steam_app_id?: string;
   wishlist_clicks?: number;
+  demo_plays?: number;
+  demo_play_seconds?: number;
   is_pinned?: number | boolean;
   poll_question?: string;
   poll_option_a?: string;

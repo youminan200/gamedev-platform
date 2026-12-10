@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Linking } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Linking, Modal, Platform } from 'react-native';
 import { DevLog } from '../models/DevLog';
 import { Theme } from '../theme';
 import { NeumorphView } from './NeumorphView';
@@ -50,6 +50,47 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
   const [coffeeCount, setCoffeeCount] = useState<number>(() => Math.max(1, ((Number(devLog.likes) || 2) % 5) + 1));
   const [coffeeGifted, setCoffeeGifted] = useState<boolean>(false);
   const [wishlistClicks, setWishlistClicks] = useState<number>(Number(devLog.wishlist_clicks || 0));
+  const [demoModalOpen, setDemoModalOpen] = useState<boolean>(false);
+  const [demoElapsedSec, setDemoElapsedSec] = useState<number>(0);
+  const [demoPlays, setDemoPlays] = useState<number>(Number(devLog.demo_plays || 0));
+  const [demoPlaySeconds, setDemoPlaySeconds] = useState<number>(Number(devLog.demo_play_seconds || 0));
+
+  useEffect(() => {
+    if (!demoModalOpen) return;
+    const timer = setInterval(() => {
+      setDemoElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [demoModalOpen]);
+
+  const handleOpenWebDemo = (e?: any) => {
+    e?.stopPropagation?.();
+    if (!devLog.demo_url) return;
+    setDemoPlays((p) => p + 1);
+    ApiClient.trackDevLogDemoPlay(devLog.id, 0, true).then((r) => {
+      if (typeof r?.demo_plays === 'number') setDemoPlays(r.demo_plays);
+      if (typeof r?.demo_play_seconds === 'number') setDemoPlaySeconds(r.demo_play_seconds);
+    }).catch(() => {});
+    if (Platform.OS === 'web') {
+      setDemoElapsedSec(0);
+      setDemoModalOpen(true);
+    } else {
+      Linking.openURL(devLog.demo_url).catch(() => {});
+    }
+  };
+
+  const handleCloseWebDemo = () => {
+    const played = demoElapsedSec;
+    setDemoModalOpen(false);
+    if (played > 0) {
+      setDemoPlaySeconds((prev) => prev + played);
+      ApiClient.trackDevLogDemoPlay(devLog.id, played, false).then((r) => {
+        if (typeof r?.demo_plays === 'number') setDemoPlays(r.demo_plays);
+        if (typeof r?.demo_play_seconds === 'number') setDemoPlaySeconds(r.demo_play_seconds);
+      }).catch(() => {});
+    }
+    setDemoElapsedSec(0);
+  };
 
   const handleQuickVote = async (e: any, option: 'A' | 'B') => {
     e?.stopPropagation?.();
@@ -230,28 +271,31 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
             </View>
           </View>
 
-          {devLog.demo_url ? (
-            <TouchableOpacity
-              onPress={(e: any) => {
-                e?.stopPropagation?.();
-                Linking.openURL(devLog.demo_url!);
-              }}
-              style={{
-                backgroundColor: '#00E5FF',
-                borderWidth: 1.5,
-                borderColor: '#11131C',
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 4,
-                alignSelf: 'flex-start',
-                marginBottom: 10,
-              }}
-            >
-              <Text style={{ color: '#11131C', fontSize: 11.5, fontWeight: '800' }}>
-                ▶ 웹 데모 플레이 ↗
-              </Text>
-            </TouchableOpacity>
-          ) : null}
+          {devLog.demo_url ? (() => {
+            const avgSec = demoPlays > 0 ? Math.round(demoPlaySeconds / demoPlays) : 0;
+            return (
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <TouchableOpacity
+                  onPress={handleOpenWebDemo}
+                  style={{
+                    backgroundColor: '#00E5FF',
+                    paddingHorizontal: 12,
+                    paddingVertical: 6.5,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text style={{ color: '#0B0F16', fontSize: 11.5, fontWeight: '900' }}>
+                    ▶ 웹 데모 바로 플레이
+                  </Text>
+                </TouchableOpacity>
+                <View style={{ backgroundColor: Theme.colors.insetBg, borderWidth: 1, borderColor: Theme.colors.border, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: Theme.colors.accent, fontFamily: 'monospace' }}>
+                    ▶ {demoPlays}회 플레이{avgSec > 0 ? ` · 평균 ${avgSec}초` : ''}
+                  </Text>
+                </View>
+              </View>
+            );
+          })() : null}
 
           {devLog.poll_question ? (() => {
             const total = votesA + votesB;
@@ -441,6 +485,49 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
           </View>
         </View>
       </NeumorphView>
+
+      {Platform.OS === 'web' && devLog.demo_url ? (
+        <Modal visible={demoModalOpen} animationType="fade" transparent onRequestClose={handleCloseWebDemo}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(5, 7, 11, 0.88)', justifyContent: 'center', alignItems: 'center', padding: 14 }}>
+            <View style={{ width: '100%', maxWidth: 940, height: '86%', backgroundColor: '#161C26', borderWidth: 1.5, borderColor: '#00E5FF', borderRadius: 12, overflow: 'hidden' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#0B0F16', borderBottomWidth: 1, borderBottomColor: '#273244', gap: 10, flexWrap: 'wrap' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 180 }}>
+                  <View style={{ backgroundColor: 'rgba(0, 229, 255, 0.16)', borderWidth: 1, borderColor: '#00E5FF', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+                    <Text style={{ color: '#00E5FF', fontSize: 10.5, fontWeight: '900', fontFamily: 'monospace' }}>WEBGL_DEMO</Text>
+                  </View>
+                  <Text numberOfLines={1} style={{ color: '#F1F5F9', fontSize: 13, fontWeight: '800', flex: 1 }}>
+                    {devLog.title}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ backgroundColor: '#161C26', borderWidth: 1, borderColor: '#273244', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 }}>
+                    <Text style={{ color: '#22C55E', fontSize: 11, fontWeight: '900', fontFamily: 'monospace' }}>
+                      ⏱️ {demoElapsedSec}s
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => Linking.openURL(devLog.demo_url!).catch(() => {})}
+                    style={{ backgroundColor: '#1E2634', borderWidth: 1, borderColor: '#273244', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}
+                  >
+                    <Text style={{ color: '#00E5FF', fontSize: 11, fontWeight: '800', fontFamily: 'monospace' }}>↗ 새 창</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={handleCloseWebDemo}
+                    style={{ backgroundColor: '#FF6B2C', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900', fontFamily: 'monospace' }}>[X 종료]</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+              {React.createElement('iframe', {
+                src: devLog.demo_url,
+                allow: 'autoplay; fullscreen; gamepad',
+                style: { width: '100%', height: '100%', border: 'none', backgroundColor: '#0B0F16' },
+              })}
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </TouchableOpacity>
   );
 };
