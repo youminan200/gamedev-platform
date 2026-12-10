@@ -43,12 +43,14 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
   const [animTick, setAnimTick] = useState<number>(0);
 
   useEffect(() => {
+    const hasPlaying = Object.values(animPlayingMap).some(Boolean);
+    if (!hasPlaying) return;
     const intervalMs = Math.max(80, Math.round(1000 / animFps));
     const timer = setInterval(() => {
       setAnimTick((t) => (t + 1) % 4);
     }, intervalMs);
     return () => clearInterval(timer);
-  }, [animFps]);
+  }, [animFps, animPlayingMap]);
 
   const currentUsername = ApiClient.getUsername();
 
@@ -679,7 +681,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
       <FlatList
         data={displayedAssets}
         keyExtractor={(item) => item.id}
-        ListHeaderComponent={renderListHeader}
+        ListHeaderComponent={renderListHeader()}
         renderItem={renderAssetCard}
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={

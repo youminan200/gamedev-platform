@@ -53,11 +53,12 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [qaCreditPassIssued, setQaCreditPassIssued] = useState(false);
 
   useEffect(() => {
+    if (activeSection !== 'jam') return;
     const timer = setInterval(() => {
       setJamSecLeft((prev) => (prev > 0 ? prev - 1 : 172800));
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [activeSection]);
   const [showcases, setShowcases] = useState<any[]>([]);
   const [showcaseModalOpen, setShowcaseModalOpen] = useState(false);
   const [scTitle, setScTitle] = useState('');
@@ -1839,7 +1840,7 @@ public class EnemyFollowOptimized : MonoBehaviour
         numColumns={Platform.OS === 'web' ? 2 : 1}
         columnWrapperStyle={Platform.OS === 'web' ? { gap: 16 } : undefined}
         keyExtractor={item => item.id}
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderHeader()}
         renderItem={({ item }) => (
           <View style={Platform.OS === 'web' ? { flex: 1 } : undefined}>
             <DevLogCard
