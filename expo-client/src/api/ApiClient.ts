@@ -90,6 +90,21 @@ export const ApiClient = {
     }
   },
 
+  getHealthInfo: async (): Promise<{ ok: boolean; latencyMs: number; uptimeSec?: number }> => {
+    const started = Date.now();
+    try {
+      const res = await fetchWithRetry(`${BASE_URL}/health`, { method: 'GET' }, 1, 12000);
+      const latencyMs = Date.now() - started;
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return { ok: true, latencyMs, uptimeSec: typeof data?.uptimeSec === 'number' ? data.uptimeSec : undefined };
+      }
+      return { ok: false, latencyMs };
+    } catch {
+      return { ok: false, latencyMs: Date.now() - started };
+    }
+  },
+
   checkHealth: async (): Promise<boolean> => {
     try {
       const res = await fetchWithRetry(`${BASE_URL}/health`, { method: 'GET' }, 1, 15000);

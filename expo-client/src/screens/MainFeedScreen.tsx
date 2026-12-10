@@ -628,11 +628,26 @@ public class EnemyFollowOptimized : MonoBehaviour
   const [shoutText, setShoutText] = useState('');
   const [sendingShout, setSendingShout] = useState(false);
   const [steamUpcoming, setSteamUpcoming] = useState<any[]>([]);
+  const [steamGenreFilter, setSteamGenreFilter] = useState<string>('전체');
+  const [refreshingSteam, setRefreshingSteam] = useState<boolean>(false);
+  const [serverHealth, setServerHealth] = useState<{ ok: boolean; latencyMs: number; uptimeSec?: number } | null>(null);
+
+  const handleRefreshSteam = async () => {
+    if (refreshingSteam) return;
+    setRefreshingSteam(true);
+    try {
+      const list = await ApiClient.getSteamUpcomingGames();
+      if (list.length > 0) setSteamUpcoming(list);
+    } finally {
+      setRefreshingSteam(false);
+    }
+  };
 
   useEffect(() => {
     ApiClient.getShowcases().then(setShowcases).catch(() => {});
     ApiClient.getShoutbox().then(setShouts).catch(() => {});
     ApiClient.getSteamUpcomingGames().then(setSteamUpcoming).catch(() => {});
+    ApiClient.getHealthInfo().then(setServerHealth).catch(() => {});
     fetch('https://gamedev-platform.onrender.com/api/system-status?track=0')
       .then((r) => r.json())
       .then((d) => {
@@ -1097,59 +1112,125 @@ public class EnemyFollowOptimized : MonoBehaviour
             </View>
           )}
 
-          {steamUpcoming.length > 0 && (
-            <View style={{ marginBottom: 14 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={{ fontSize: 14, fontWeight: '800', color: Theme.colors.text }}>
-                  🔥 스팀 출시 직전 게임 (실시간 공식 스크린샷)
-                </Text>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: Theme.colors.primary }}>
-                  Steam 공식
-                </Text>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                {steamUpcoming.map((game: any) => (
-                  <TouchableOpacity
-                    key={String(game.appId)}
-                    activeOpacity={0.86}
-                    onPress={() => game.steamUrl && Linking.openURL(game.steamUrl).catch(() => {})}
-                    style={{
-                      width: 220,
-                      backgroundColor: Theme.colors.surface,
-                      borderWidth: 1.5,
-                      borderColor: Theme.colors.border,
-                      borderRadius: 6,
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <Image
-                      source={{ uri: game.screenshotUrl || game.headerImage }}
-                      style={{ width: '100%', height: 112, backgroundColor: '#141824' }}
-                      resizeMode="cover"
-                    />
-                    <View style={{ padding: 9 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                        <View style={{ backgroundColor: '#1B2838', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
-                          <Text style={{ fontSize: 10, fontWeight: '800', color: '#66C0F4' }}>
-                            Steam 공식
-                          </Text>
-                        </View>
-                        <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', color: Theme.colors.textLight }}>
-                          {game.releaseDate}
-                        </Text>
-                      </View>
-                      <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '800', color: Theme.colors.text, marginBottom: 2 }}>
-                        {game.title}
-                      </Text>
-                      <Text numberOfLines={1} style={{ fontSize: 11, color: Theme.colors.textLight }}>
-                        {Array.isArray(game.genres) && game.genres.length > 0 ? game.genres.join(' · ') : '인디 게임'}
+          {steamUpcoming.length > 0 && (() => {
+            const steamGenres = ['전체', '인디', '액션', 'RPG', '시뮬레이션', '전략', '어드벤처'];
+            const filteredSteam = steamGenreFilter === '전체'
+              ? steamUpcoming
+              : steamUpcoming.filter((g: any) => Array.isArray(g.genres) && g.genres.some((gen: string) => gen.includes(steamGenreFilter)));
+            return (
+              <View style={{ marginBottom: 14 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: Theme.colors.text }}>
+                    🔥 스팀 출시 직전 게임 (실시간 공식 스크린샷)
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View
+                      style={{
+                        backgroundColor: serverHealth?.ok ? '#ECFDF5' : '#FEF3C7',
+                        borderWidth: 1,
+                        borderColor: serverHealth?.ok ? '#A7F3D0' : '#FCD34D',
+                        paddingHorizontal: 7,
+                        paddingVertical: 2,
+                        borderRadius: 999,
+                      }}
+                    >
+                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: serverHealth?.ok ? '#047857' : '#92400E' }}>
+                        {serverHealth?.ok ? `🟢 24시간 서버 정상 (${serverHealth.latencyMs}ms)` : '🟡 서버 연결 확인 중'}
                       </Text>
                     </View>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          )}
+                    <TouchableOpacity
+                      onPress={handleRefreshSteam}
+                      disabled={refreshingSteam}
+                      style={{
+                        backgroundColor: Theme.colors.surface,
+                        borderWidth: 1,
+                        borderColor: Theme.colors.border,
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 4,
+                      }}
+                    >
+                      <Text style={{ fontSize: 10.5, fontWeight: '700', color: Theme.colors.primary }}>
+                        {refreshingSteam ? '갱신 중...' : '↻ 새로고침'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
+                  {steamGenres.map((genre) => {
+                    const active = steamGenreFilter === genre;
+                    return (
+                      <TouchableOpacity
+                        key={genre}
+                        onPress={() => setSteamGenreFilter(genre)}
+                        style={{
+                          backgroundColor: active ? '#1B2838' : Theme.colors.surface,
+                          borderWidth: 1,
+                          borderColor: active ? '#66C0F4' : Theme.colors.border,
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 4,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#66C0F4' : Theme.colors.textLight }}>
+                          {genre}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+                {filteredSteam.length === 0 ? (
+                  <View style={{ padding: 14, backgroundColor: Theme.colors.surface, borderRadius: 6, borderWidth: 1, borderColor: Theme.colors.border }}>
+                    <Text style={{ fontSize: 12, color: Theme.colors.textLight }}>
+                      선택한 장르({steamGenreFilter})에 해당하는 출시 예정작이 없습니다. [전체]를 눌러 보세요.
+                    </Text>
+                  </View>
+                ) : (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                    {filteredSteam.map((game: any) => (
+                      <TouchableOpacity
+                        key={String(game.appId)}
+                        activeOpacity={0.86}
+                        onPress={() => game.steamUrl && Linking.openURL(game.steamUrl).catch(() => {})}
+                        style={{
+                          width: 220,
+                          backgroundColor: Theme.colors.surface,
+                          borderWidth: 1.5,
+                          borderColor: Theme.colors.border,
+                          borderRadius: 6,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <Image
+                          source={{ uri: game.screenshotUrl || game.headerImage }}
+                          style={{ width: '100%', height: 112, backgroundColor: '#141824' }}
+                          resizeMode="cover"
+                        />
+                        <View style={{ padding: 9 }}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                            <View style={{ backgroundColor: '#1B2838', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: '#66C0F4' }}>
+                                Steam 공식
+                              </Text>
+                            </View>
+                            <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', color: Theme.colors.textLight }}>
+                              {game.releaseDate}
+                            </Text>
+                          </View>
+                          <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '800', color: Theme.colors.text, marginBottom: 2 }}>
+                            {game.title}
+                          </Text>
+                          <Text numberOfLines={1} style={{ fontSize: 11, color: Theme.colors.textLight }}>
+                            {Array.isArray(game.genres) && game.genres.length > 0 ? game.genres.join(' · ') : '인디 게임'}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                )}
+              </View>
+            );
+          })()}
 
           <NeumorphView radius={6} style={styles.searchBox}>
             <TextInput

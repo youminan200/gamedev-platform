@@ -6,6 +6,7 @@ import axios from 'axios';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import baasRouter, { prisma } from './baas/router';
 
 dotenv.config();
@@ -18,6 +19,11 @@ const UPLOAD_DIR = path.join(process.cwd(), 'uploads');
 try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch {}
 
 app.use(cors());
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 app.use(express.json({ limit: '8mb' }));
 app.use('/uploads', express.static(UPLOAD_DIR));
 
@@ -1679,16 +1685,65 @@ const generateToken = (user: any) => {
   return jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '7d' });
 };
 
+const hashPassword = (raw: string): string => {
+  const input = String(raw || '');
+  if (input.startsWith('scrypt$')) return input;
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(input, salt, 32).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+};
+
+const verifyPassword = (raw: string, stored: string): boolean => {
+  const input = String(raw || '');
+  const saved = String(stored || '');
+  if (!saved) return false;
+  if (saved.startsWith('scrypt$')) {
+    const parts = saved.split('$');
+    if (parts.length !== 3) return false;
+    const [, salt, hexKey] = parts;
+    const derived = crypto.scryptSync(input, salt, 32);
+    const savedBuf = Buffer.from(hexKey, 'hex');
+    if (derived.length !== savedBuf.length) return false;
+    return crypto.timingSafeEqual(derived, savedBuf);
+  }
+  return input === saved;
+};
+
+const authRateStore = new Map<string, number[]>();
+const checkAuthRateLimit = (ip: string): boolean => {
+  const now = Date.now();
+  const cutoff = now - 10 * 60 * 1000;
+  const recent = (authRateStore.get(ip) || []).filter((ts) => ts > cutoff);
+  if (recent.length >= 20) {
+    authRateStore.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  authRateStore.set(ip, recent);
+  return true;
+};
+
 // Authentication Routes (Local)
 app.post('/api/signup', (req, res) => {
-  const { username, password } = req.body;
+  const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  if (!checkAuthRateLimit(`signup:${clientIp}`)) {
+    return res.status(429).json({ error: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
+  }
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
   if (!username || !password) {
     return res.status(400).json({ error: 'Username and password are required' });
+  }
+  if (username.length < 2 || username.length > 40) {
+    return res.status(400).json({ error: 'Username must be between 2 and 40 characters' });
+  }
+  if (password.length < 4) {
+    return res.status(400).json({ error: 'Password must be at least 4 characters' });
   }
 
   try {
     const stmt = db.prepare('INSERT INTO users (username, password) VALUES (?, ?)');
-    const info = stmt.run(username, password);
+    const info = stmt.run(username, hashPassword(password));
     const token = generateToken({ id: info.lastInsertRowid, username });
     res.status(201).json({ user: { id: info.lastInsertRowid, username }, token });
   } catch (error: any) {
@@ -1701,17 +1756,28 @@ app.post('/api/signup', (req, res) => {
 });
 
 app.post('/api/login', (req, res) => {
-  const { username, password } = req.body;
+  const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  if (!checkAuthRateLimit(`login:${clientIp}`)) {
+    return res.status(429).json({ error: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
+  }
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
   if (!username || !password) {
     return res.status(400).json({ error: 'Username and password are required' });
   }
 
-  const stmt = db.prepare('SELECT id, username FROM users WHERE username = ? AND password = ?');
-  const user = stmt.get(username, password);
+  const stmt = db.prepare('SELECT id, username, password FROM users WHERE username = ?');
+  const user = stmt.get(username) as { id: number; username: string; password?: string } | undefined;
 
-  if (user) {
-    const token = generateToken(user);
-    res.status(200).json({ message: 'Login successful', user, token });
+  if (user && verifyPassword(password, user.password || '')) {
+    if (user.password && !user.password.startsWith('scrypt$')) {
+      try {
+        db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(password), user.id);
+      } catch {}
+    }
+    const safeUser = { id: user.id, username: user.username };
+    const token = generateToken(safeUser);
+    res.status(200).json({ message: 'Login successful', user: safeUser, token });
   } else {
     res.status(401).json({ error: 'Invalid username or password' });
   }

@@ -587,10 +587,9 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                 e?.stopPropagation?.();
                 setNewTitle(item.title.startsWith('[리믹스]') ? item.title : `[리믹스] ${item.title}`);
                 setNewCategory('Audio');
-                setNewEngine(item.engine || 'All');
                 setNewDescription(`원작자 @${item.author}님의 [${item.title}] 8비트 사운드를 변주/리믹스한 파생 오디오 에셋입니다.`);
                 setNewFileUrl(item.file_url || 'https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg');
-                setUploadModalVisible(true);
+                setModalVisible(true);
               }}
               style={{
                 backgroundColor: '#1E1B4B',

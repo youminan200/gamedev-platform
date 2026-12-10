@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Image, ScrollView, Platform, Modal } from 'react-native';
 import { Theme } from '../theme';
-import { ApiClient } from '../api/ApiClient';
+import { ApiClient, SteamUpcomingGame } from '../api/ApiClient';
 import { NeumorphView } from '../components/NeumorphView';
 
 interface Props {
@@ -26,8 +26,11 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
   const [isPosting, setIsPosting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [pixelModalOpen, setPixelModalOpen] = useState(false);
+  const [steamGames, setSteamGames] = useState<SteamUpcomingGame[]>([]);
+  const [showSteamPicker, setShowSteamPicker] = useState(false);
 
   useEffect(() => {
+    ApiClient.getSteamUpcomingGames().then(setSteamGames).catch(() => {});
     const draft = ApiClient.consumeWorkshopDevlogDraft();
     if (draft) {
       if (draft.title) setTitle(draft.title);
@@ -140,20 +143,64 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
         </NeumorphView>
 
         {Platform.OS === 'web' && (
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
-            <TouchableOpacity style={[styles.uploadFileBtn, { flex: 1, marginBottom: 0 }]} onPress={handlePickImage} disabled={isUploading || isPosting}>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+            <TouchableOpacity style={[styles.uploadFileBtn, { flex: 1, minWidth: 160, marginBottom: 0 }]} onPress={handlePickImage} disabled={isUploading || isPosting}>
               <Text style={styles.uploadFileBtnText}>
                 {isUploading ? '업로드 중...' : '📁 내 PC에서 이미지 업로드'}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.uploadFileBtn, { flex: 1, marginBottom: 0, backgroundColor: '#FFD166', borderWidth: 1.5, borderColor: '#11131C' }]}
+              style={[styles.uploadFileBtn, { flex: 1, minWidth: 160, marginBottom: 0, backgroundColor: '#FFD166', borderWidth: 1.5, borderColor: '#11131C' }]}
               onPress={() => setPixelModalOpen(true)}
             >
               <Text style={[styles.uploadFileBtnText, { color: '#11131C', fontWeight: '900' }]}>
                 🎨 웹 도트 직접 찍기 (16×16)
               </Text>
             </TouchableOpacity>
+          </View>
+        )}
+
+        {steamGames.length > 0 && (
+          <View style={{ marginBottom: 14 }}>
+            <TouchableOpacity
+              style={[styles.uploadFileBtn, { marginBottom: showSteamPicker ? 10 : 0, backgroundColor: '#1B2838', borderWidth: 1.5, borderColor: '#66C0F4' }]}
+              onPress={() => setShowSteamPicker((v) => !v)}
+            >
+              <Text style={[styles.uploadFileBtnText, { color: '#66C0F4', fontWeight: '800' }]}>
+                {showSteamPicker ? '▲ 스팀 신작 레퍼런스 스샷 닫기' : '🎮 스팀 신작 공식 스샷 1탭 불러오기'}
+              </Text>
+            </TouchableOpacity>
+            {showSteamPicker && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {steamGames.map((g) => (
+                  <TouchableOpacity
+                    key={String(g.appId)}
+                    onPress={() => {
+                      setImageUrl(g.screenshotUrl || g.headerImage);
+                      if (!demoUrl.trim() && g.steamUrl) setDemoUrl(g.steamUrl);
+                      setShowSteamPicker(false);
+                    }}
+                    style={{
+                      width: 156,
+                      backgroundColor: Theme.colors.surface,
+                      borderWidth: 1.5,
+                      borderColor: Theme.colors.border,
+                      borderRadius: 6,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <Image
+                      source={{ uri: g.screenshotUrl || g.headerImage }}
+                      style={{ width: '100%', height: 82, backgroundColor: '#141824' }}
+                      resizeMode="cover"
+                    />
+                    <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: Theme.colors.text, padding: 6 }}>
+                      {g.title}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
           </View>
         )}
 

@@ -16,6 +16,17 @@ interface DevLogCardProps {
   onAuthorClick?: (author: string) => void;
 }
 
+const isLikelyRenderableImageUrl = (raw?: string | null): boolean => {
+  const url = String(raw || '').trim();
+  if (!url) return false;
+  if (url.startsWith('data:image/')) return true;
+  if (url.startsWith('/uploads/')) return true;
+  if (!/^https?:\/\//i.test(url)) return false;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\b/i.test(url)) return false;
+  if (/\.(png|jpe?g|webp|gif|avif|svg)(\?.*)?$/i.test(url)) return true;
+  return /(steamstatic\.com|githubusercontent\.com|imgur\.com|cloudinary\.com|images\.unsplash\.com|gamedev-platform\.onrender\.com\/uploads)/i.test(url);
+};
+
 const getCreatorRank = (likes?: number): string => {
   const n = likes || 0;
   if (n >= 20) return '마스터';
@@ -107,12 +118,12 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
         </View>
 
         {/* Thumbnail or Dynamic Pixel Workshop Banner */}
-        {devLog.image_url && !imgError ? (
+        {isLikelyRenderableImageUrl(devLog.image_url) && !imgError ? (
           <View style={{ backgroundColor: Theme.colors.pillBg, borderBottomWidth: 1.5, borderBottomColor: Theme.colors.border }}>
             <Image
-              source={{ uri: devLog.image_url }}
+              source={{ uri: devLog.image_url! }}
               style={styles.thumbnailImage}
-              resizeMode={devLog.image_url.startsWith('data:image/') ? 'contain' : 'cover'}
+              resizeMode={devLog.image_url?.startsWith('data:image/') ? 'contain' : 'cover'}
               onError={() => setImgError(true)}
             />
           </View>
