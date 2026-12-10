@@ -3,6 +3,7 @@ export interface DevLog {
   title: string;
   content?: string;
   image_url?: string;
+  before_image_url?: string;
   code_snippet?: string;
   author: string;
   likes: number;
@@ -32,6 +33,7 @@ export interface DevLogCreateRequest {
   title: string;
   content?: string;
   image_url?: string;
+  before_image_url?: string;
   demo_url?: string;
   poll_question?: string;
   poll_option_a?: string;
@@ -40,6 +42,7 @@ export interface DevLogCreateRequest {
   progress_pct?: number;
   post_category?: string;
   steam_app_id?: string;
+  project_is_private?: boolean;
   tags: string[];
 }
 

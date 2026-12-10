@@ -16,6 +16,9 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [beforeImageUrl, setBeforeImageUrl] = useState('');
+  const [isUploadingBefore, setIsUploadingBefore] = useState(false);
+  const [projectIsPrivate, setProjectIsPrivate] = useState(false);
   const [demoUrl, setDemoUrl] = useState('');
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionA, setPollOptionA] = useState('');
@@ -130,6 +133,7 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
         title,
         content,
         image_url: imageUrl.trim() || undefined,
+        before_image_url: beforeImageUrl.trim() || undefined,
         demo_url: demoUrl.trim() || undefined,
         poll_question: pollQuestion.trim() || undefined,
         poll_option_a: pollOptionA.trim() || undefined,
@@ -138,6 +142,7 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
         progress_pct: progressPct > 0 ? progressPct : undefined,
         post_category: postCategory,
         steam_app_id: steamAppId.trim() || undefined,
+        project_is_private: seriesTitle.trim() ? projectIsPrivate : undefined,
         tags: selectedTags.length > 0 ? selectedTags : ['DevLog']
       });
       onPostSuccess();
@@ -367,6 +372,40 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
           </View>
         )}
 
+        <Text style={styles.label}>🪞 Before / After 드래그 비교용 Before 이미지 URL (선택)</Text>
+        <NeumorphView radius={6} style={styles.inputContainer}>
+          <TextInput
+            style={styles.input}
+            value={beforeImageUrl}
+            onChangeText={setBeforeImageUrl}
+            editable={!isPosting}
+            placeholder="개선 전(초기 프로토타입) 이미지 URL — 입력 시 상세/카드에서 비교 슬라이더 생성"
+            placeholderTextColor={Theme.colors.textLight}
+            autoCapitalize="none"
+          />
+        </NeumorphView>
+        {Platform.OS === 'web' && (
+          <TouchableOpacity
+            style={[styles.uploadFileBtn, { marginBottom: 12, backgroundColor: Theme.isDark ? '#1E293B' : '#F1F5F9', borderWidth: 1, borderColor: '#00E5FF' }]}
+            disabled={isUploadingBefore || isPosting}
+            onPress={async () => {
+              try {
+                setIsUploadingBefore(true);
+                const url = await ApiClient.pickAndUploadImage();
+                if (url) setBeforeImageUrl(url);
+              } catch (e: any) {
+                if (typeof window !== 'undefined' && (window as any).alert) (window as any).alert(e.message || '업로드 실패');
+              } finally {
+                setIsUploadingBefore(false);
+              }
+            }}
+          >
+            <Text style={[styles.uploadFileBtnText, { color: '#00E5FF' }]}>
+              {isUploadingBefore ? 'Before 이미지 업로드 중...' : '🪞 내 PC에서 Before 이미지 업로드'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {steamGames.length > 0 && (
           <View style={{ marginBottom: 14 }}>
             <TouchableOpacity
@@ -477,6 +516,31 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
             ))}
           </View>
         </View>
+        {seriesTitle.trim() ? (
+          <TouchableOpacity
+            onPress={() => setProjectIsPrivate((v) => !v)}
+            style={{
+              marginBottom: 14,
+              padding: 10,
+              borderRadius: 8,
+              borderWidth: 1.5,
+              borderColor: projectIsPrivate ? '#F59E0B' : Theme.colors.border,
+              backgroundColor: projectIsPrivate ? 'rgba(245, 158, 11, 0.14)' : Theme.colors.pillBg,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '800', color: projectIsPrivate ? '#FBBF24' : Theme.colors.text }}>
+              {projectIsPrivate
+                ? `🔒 [${seriesTitle.trim()}] 프로젝트 허브를 비공개로 보호 (나만/초대코드만 열람)`
+                : `🌐 [${seriesTitle.trim()}] 프로젝트 허브 전체 공개 (클릭 시 비공개로 전환)`}
+            </Text>
+            <Text style={{ fontSize: 11, fontWeight: '900', color: projectIsPrivate ? '#FBBF24' : '#22C55E', fontFamily: 'monospace' }}>
+              {projectIsPrivate ? 'PRIVATE' : 'PUBLIC'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
         {progressPct > 0 && (
           <View style={{ marginBottom: 16 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>

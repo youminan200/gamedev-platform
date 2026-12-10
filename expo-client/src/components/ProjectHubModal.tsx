@@ -12,6 +12,12 @@ interface Props {
   onAuthClick?: () => void;
 }
 
+const ROADMAP_STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
+  planned: { label: '예정', color: '#A855F7', bg: 'rgba(168, 85, 247, 0.16)' },
+  in_progress: { label: '개발 중', color: '#00E5FF', bg: 'rgba(0, 229, 255, 0.16)' },
+  shipped: { label: '완료', color: '#22C55E', bg: 'rgba(34, 197, 94, 0.16)' },
+};
+
 export const ProjectHubModal: React.FC<Props> = ({
   visible,
   initialProjectTitle,
@@ -25,30 +31,67 @@ export const ProjectHubModal: React.FC<Props> = ({
   const [selectedTitle, setSelectedTitle] = useState<string | null>(initialProjectTitle || null);
   const [detailData, setDetailData] = useState<any | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+
+  // Privacy / Invite Code Gate
+  const [privateGate, setPrivateGate] = useState<{ error: string; requiresCode: boolean } | null>(null);
+  const [accessCodeInput, setAccessCodeInput] = useState('');
+  const [ownerIsPrivate, setOwnerIsPrivate] = useState(false);
+  const [ownerAccessCode, setOwnerAccessCode] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
+
+  // Roadmap
+  const [roadmapTitle, setRoadmapTitle] = useState('');
+  const [roadmapDesc, setRoadmapDesc] = useState('');
+  const [addingRoadmap, setAddingRoadmap] = useState(false);
+
+  // Guestbook & Share
   const [guestMsg, setGuestMsg] = useState('');
   const [submittingGuest, setSubmittingGuest] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  useEffect(() => {
-    if (!visible) return;
-    setSelectedTitle(initialProjectTitle || null);
+  const loadProjects = () => {
     setLoadingList(true);
     ApiClient.getProjects()
       .then(setProjects)
       .catch(() => {})
       .finally(() => setLoadingList(false));
+  };
+
+  const loadDetail = (title: string, code?: string) => {
+    setLoadingDetail(true);
+    setPrivateGate(null);
+    setSettingsMsg(null);
+    ApiClient.getProjectDetail(title, code)
+      .then((res) => {
+        setDetailData(res);
+        setOwnerIsPrivate(Boolean(res?.project?.is_private));
+        setOwnerAccessCode(String(res?.project?.access_code || ''));
+      })
+      .catch((err: any) => {
+        setDetailData(null);
+        if (err?.isPrivate) {
+          setPrivateGate({ error: err.message, requiresCode: Boolean(err.requiresCode) });
+        }
+      })
+      .finally(() => setLoadingDetail(false));
+  };
+
+  useEffect(() => {
+    if (!visible) return;
+    setSelectedTitle(initialProjectTitle || null);
+    setAccessCodeInput('');
+    setPrivateGate(null);
+    loadProjects();
   }, [visible, initialProjectTitle]);
 
   useEffect(() => {
     if (!visible || !selectedTitle) {
       setDetailData(null);
+      setPrivateGate(null);
       return;
     }
-    setLoadingDetail(true);
-    ApiClient.getProjectDetail(selectedTitle)
-      .then(setDetailData)
-      .catch(() => setDetailData(null))
-      .finally(() => setLoadingDetail(false));
+    loadDetail(selectedTitle);
   }, [visible, selectedTitle]);
 
   const handleCopyShareLink = (title: string) => {
@@ -58,6 +101,53 @@ export const ProjectHubModal: React.FC<Props> = ({
     }
     setCopiedUrl(true);
     setTimeout(() => setCopiedUrl(false), 1800);
+  };
+
+  const handleSavePrivacy = async () => {
+    if (!selectedTitle || savingSettings) return;
+    setSavingSettings(true);
+    setSettingsMsg(null);
+    try {
+      const res = await ApiClient.updateProjectSettings(selectedTitle, {
+        is_private: ownerIsPrivate,
+        access_code: ownerAccessCode.trim(),
+      });
+      setDetailData((prev: any) =>
+        prev ? { ...prev, project: { ...prev.project, is_private: res.is_private, access_code: res.access_code } } : prev
+      );
+      setSettingsMsg(res.is_private ? '🔒 비공개로 전환되었습니다. (제작자·초대코드만 열람)' : '🌐 전체 공개로 전환되었습니다.');
+      loadProjects();
+    } catch (e: any) {
+      setSettingsMsg(`⚠️ ${e?.message || '저장 실패'}`);
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleAddRoadmap = async () => {
+    if (!selectedTitle || !roadmapTitle.trim() || addingRoadmap) return;
+    setAddingRoadmap(true);
+    try {
+      const updated = await ApiClient.createProjectRoadmapItem(selectedTitle, {
+        title: roadmapTitle.trim(),
+        description: roadmapDesc.trim() || undefined,
+        status: 'planned',
+      });
+      setDetailData((prev: any) => (prev ? { ...prev, roadmap: updated } : prev));
+      setRoadmapTitle('');
+      setRoadmapDesc('');
+    } catch {} finally {
+      setAddingRoadmap(false);
+    }
+  };
+
+  const handleToggleRoadmapUpvote = async (itemId: string) => {
+    if (!selectedTitle) return;
+    const voterKey = username || ApiClient.getClientVoterKey();
+    try {
+      const updated = await ApiClient.upvoteProjectRoadmapItem(selectedTitle, itemId, voterKey);
+      setDetailData((prev: any) => (prev ? { ...prev, roadmap: updated } : prev));
+    } catch {}
   };
 
   const handleSubmitGuestbook = async () => {
@@ -75,6 +165,8 @@ export const ProjectHubModal: React.FC<Props> = ({
       setSubmittingGuest(false);
     }
   };
+
+  const voterKey = username || ApiClient.getClientVoterKey();
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
@@ -132,7 +224,7 @@ export const ProjectHubModal: React.FC<Props> = ({
                 <ActivityIndicator size="large" color="#A855F7" />
               ) : projects.length === 0 ? (
                 <Text style={{ color: Theme.colors.textLight, textAlign: 'center', padding: 30 }}>
-                  시리즈(프로젝트명)가 지정된 개발일지가 아직 없습니다. 글쓰기에서 프로젝트명을 입력하면 전용 미니 홈페이지가 자동 생성됩니다!
+                  공개된 프로젝트가 아직 없습니다. 글쓰기에서 프로젝트명을 입력하면 전용 미니 홈페이지가 자동 생성됩니다!
                 </Text>
               ) : (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -145,7 +237,7 @@ export const ProjectHubModal: React.FC<Props> = ({
                         flexBasis: 250,
                         backgroundColor: Theme.colors.background,
                         borderWidth: 1,
-                        borderColor: Theme.colors.border,
+                        borderColor: p.is_private ? '#F59E0B' : Theme.colors.border,
                         borderRadius: 10,
                         overflow: 'hidden',
                       }}
@@ -160,7 +252,7 @@ export const ProjectHubModal: React.FC<Props> = ({
                       <View style={{ padding: 12, gap: 6 }}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                           <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '900', color: Theme.colors.text, flex: 1 }}>
-                            {p.title}
+                            {p.is_private ? '🔒 ' : ''}{p.title}
                           </Text>
                           {p.latest_progress > 0 && (
                             <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#10B981', fontFamily: 'monospace' }}>
@@ -172,6 +264,11 @@ export const ProjectHubModal: React.FC<Props> = ({
                           @{p.author} • 연재 {p.post_count}편 • ♥ {p.total_likes} • 방명록 {p.guestbook_count}
                         </Text>
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                          {p.is_private && (
+                            <View style={{ backgroundColor: 'rgba(245, 158, 11, 0.16)', borderWidth: 1, borderColor: '#F59E0B', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                              <Text style={{ fontSize: 10, fontWeight: '900', color: '#FBBF24' }}>🔒 비공개 (나만/초대코드)</Text>
+                            </View>
+                          )}
                           {p.steam_app_id && (
                             <View style={{ backgroundColor: '#1B2838', borderWidth: 1, borderColor: '#00E5FF', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
                               <Text style={{ fontSize: 10, fontWeight: '800', color: '#00E5FF' }}>Steam 연결</Text>
@@ -190,19 +287,58 @@ export const ProjectHubModal: React.FC<Props> = ({
               )
             ) : loadingDetail ? (
               <ActivityIndicator size="large" color="#A855F7" />
+            ) : privateGate ? (
+              <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1.5, borderColor: '#F59E0B', borderRadius: 12, padding: 20, gap: 12, alignItems: 'center' }}>
+                <Text style={{ fontSize: 18, fontWeight: '900', color: '#FBBF24', fontFamily: 'monospace' }}>
+                  🔒 비공개 프로젝트입니다
+                </Text>
+                <Text style={{ fontSize: 13, color: Theme.colors.textLight, textAlign: 'center' }}>
+                  {privateGate.error}
+                </Text>
+                {privateGate.requiresCode && (
+                  <View style={{ flexDirection: 'row', gap: 8, width: '100%', maxWidth: 380 }}>
+                    <TextInput
+                      style={{ flex: 1, backgroundColor: Theme.colors.surface, color: Theme.colors.text, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 }}
+                      value={accessCodeInput}
+                      onChangeText={setAccessCodeInput}
+                      placeholder="초대 코드 입력..."
+                      placeholderTextColor={Theme.colors.textLight}
+                    />
+                    <TouchableOpacity
+                      onPress={() => loadDetail(selectedTitle, accessCodeInput)}
+                      style={{ backgroundColor: '#F59E0B', paddingHorizontal: 14, borderRadius: 6, justifyContent: 'center' }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>🔓 열람</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {!username && onAuthClick && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      onClose();
+                      onAuthClick();
+                    }}
+                    style={{ backgroundColor: '#00E5FF', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 8 }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>제작자 계정으로 로그인</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             ) : !detailData?.project ? (
               <Text style={{ color: Theme.colors.textLight, padding: 20 }}>프로젝트 정보를 불러올 수 없습니다.</Text>
             ) : (
               <>
                 {/* Hero Banner */}
-                <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 12, overflow: 'hidden' }}>
+                <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: detailData.project.is_private ? '#F59E0B' : Theme.colors.border, borderRadius: 12, overflow: 'hidden' }}>
                   {detailData.project.cover_image ? (
                     <Image source={{ uri: detailData.project.cover_image }} style={{ width: '100%', height: 210 }} resizeMode="cover" />
                   ) : null}
                   <View style={{ padding: 14, gap: 10 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                       <View>
-                        <Text style={{ fontSize: 19, fontWeight: '900', color: Theme.colors.text }}>{detailData.project.title}</Text>
+                        <Text style={{ fontSize: 19, fontWeight: '900', color: Theme.colors.text }}>
+                          {detailData.project.is_private ? '🔒 ' : ''}{detailData.project.title}
+                        </Text>
                         <Text style={{ fontSize: 12, color: Theme.colors.primary, fontFamily: 'monospace', marginTop: 2 }}>
                           총괄 크리에이터 @{detailData.project.author} • 개발일지 {detailData.project.post_count}편 • 누적 응원 ♥ {detailData.project.total_likes}
                         </Text>
@@ -216,6 +352,66 @@ export const ProjectHubModal: React.FC<Props> = ({
                         </Text>
                       </TouchableOpacity>
                     </View>
+
+                    {/* Owner-only Privacy & Invite Code Settings */}
+                    {detailData.project.is_owner && (
+                      <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: ownerIsPrivate ? '#F59E0B' : Theme.colors.border, borderRadius: 8, padding: 10, gap: 8 }}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#FBBF24', fontFamily: 'monospace' }}>
+                          🔐 프로젝트 공개 / 프라이버시 설정 (제작자 전용)
+                        </Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                          <TouchableOpacity
+                            onPress={() => setOwnerIsPrivate(false)}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 6,
+                              borderRadius: 6,
+                              borderWidth: 1,
+                              borderColor: !ownerIsPrivate ? '#22C55E' : Theme.colors.border,
+                              backgroundColor: !ownerIsPrivate ? 'rgba(34, 197, 94, 0.16)' : Theme.colors.background,
+                            }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: !ownerIsPrivate ? '#4ADE80' : Theme.colors.textLight }}>
+                              🌐 전체 공개
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => setOwnerIsPrivate(true)}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 6,
+                              borderRadius: 6,
+                              borderWidth: 1,
+                              borderColor: ownerIsPrivate ? '#F59E0B' : Theme.colors.border,
+                              backgroundColor: ownerIsPrivate ? 'rgba(245, 158, 11, 0.18)' : Theme.colors.background,
+                            }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: ownerIsPrivate ? '#FBBF24' : Theme.colors.textLight }}>
+                              🔒 비공개 (나만/초대코드)
+                            </Text>
+                          </TouchableOpacity>
+                          {ownerIsPrivate && (
+                            <TextInput
+                              style={{ flex: 1, minWidth: 160, backgroundColor: Theme.colors.background, color: Theme.colors.text, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5, fontSize: 12 }}
+                              value={ownerAccessCode}
+                              onChangeText={setOwnerAccessCode}
+                              placeholder="팀원·테스터 초대 코드 (선택)"
+                              placeholderTextColor={Theme.colors.textLight}
+                            />
+                          )}
+                          <TouchableOpacity
+                            onPress={handleSavePrivacy}
+                            disabled={savingSettings}
+                            style={{ backgroundColor: '#00E5FF', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                              {savingSettings ? '저장 중...' : '설정 저장'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                        {settingsMsg ? <Text style={{ fontSize: 11, fontWeight: '700', color: '#22C55E' }}>{settingsMsg}</Text> : null}
+                      </View>
+                    )}
 
                     {detailData.project.latest_progress > 0 && (
                       <View style={{ gap: 4 }}>
@@ -257,6 +453,122 @@ export const ProjectHubModal: React.FC<Props> = ({
                       </View>
                     </View>
                   </View>
+                </View>
+
+                {/* 🗺️ Wave 9 Feature 4: Public Roadmap & Fan Upvote */}
+                <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: '#00E5FF', borderRadius: 12, padding: 14, gap: 10 }}>
+                  <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+                    🗺️ 개발 로드맵 & 팬 기대 기능 투표 (▲ Upvote)
+                  </Text>
+
+                  {detailData.project.is_owner && (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      <TextInput
+                        style={{ flex: 1, minWidth: 180, backgroundColor: Theme.colors.surface, color: Theme.colors.text, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12 }}
+                        value={roadmapTitle}
+                        onChangeText={setRoadmapTitle}
+                        placeholder="새 로드맵 기능 (예: 코옵 멀티플레이 추가)"
+                        placeholderTextColor={Theme.colors.textLight}
+                      />
+                      <TextInput
+                        style={{ flex: 1, minWidth: 180, backgroundColor: Theme.colors.surface, color: Theme.colors.text, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12 }}
+                        value={roadmapDesc}
+                        onChangeText={setRoadmapDesc}
+                        placeholder="간단 설명 (선택)"
+                        placeholderTextColor={Theme.colors.textLight}
+                      />
+                      <TouchableOpacity
+                        onPress={handleAddRoadmap}
+                        disabled={addingRoadmap}
+                        style={{ backgroundColor: '#00E5FF', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 6, justifyContent: 'center' }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                          {addingRoadmap ? '추가 중...' : '+ 항목 추가'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {(detailData.roadmap || []).length === 0 ? (
+                    <Text style={{ fontSize: 12, color: Theme.colors.textLight }}>
+                      아직 등록된 로드맵 항목이 없습니다.
+                    </Text>
+                  ) : (
+                    (detailData.roadmap || []).map((rm: any) => {
+                      const st = ROADMAP_STATUS_META[rm.status] || ROADMAP_STATUS_META.planned;
+                      const voted = Array.isArray(rm.voters) && rm.voters.includes(voterKey);
+                      return (
+                        <View
+                          key={rm.id}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            backgroundColor: Theme.colors.surface,
+                            borderWidth: 1,
+                            borderColor: Theme.colors.border,
+                            borderRadius: 8,
+                            padding: 10,
+                            gap: 10,
+                          }}
+                        >
+                          <TouchableOpacity
+                            onPress={() => handleToggleRoadmapUpvote(rm.id)}
+                            style={{
+                              minWidth: 52,
+                              paddingVertical: 6,
+                              paddingHorizontal: 8,
+                              borderRadius: 7,
+                              borderWidth: 1.5,
+                              borderColor: voted ? '#00E5FF' : Theme.colors.border,
+                              backgroundColor: voted ? 'rgba(0, 229, 255, 0.16)' : Theme.colors.background,
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '900', color: voted ? '#00E5FF' : Theme.colors.textLight }}>▲</Text>
+                            <Text style={{ fontSize: 11.5, fontWeight: '900', color: voted ? '#00E5FF' : Theme.colors.text, fontFamily: 'monospace' }}>
+                              {rm.votes || 0}
+                            </Text>
+                          </TouchableOpacity>
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <View style={{ backgroundColor: st.bg, borderWidth: 1, borderColor: st.color, paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 4 }}>
+                                <Text style={{ fontSize: 10, fontWeight: '900', color: st.color, fontFamily: 'monospace' }}>{st.label}</Text>
+                              </View>
+                              <Text style={{ fontSize: 13, fontWeight: '800', color: Theme.colors.text }}>{rm.title}</Text>
+                            </View>
+                            {rm.description ? (
+                              <Text style={{ fontSize: 11.5, color: Theme.colors.textLight, marginTop: 3 }}>{rm.description}</Text>
+                            ) : null}
+                          </View>
+                          {detailData.project.is_owner && (
+                            <View style={{ flexDirection: 'row', gap: 4 }}>
+                              {(['planned', 'in_progress', 'shipped'] as const).map((nextSt) => (
+                                <TouchableOpacity
+                                  key={nextSt}
+                                  onPress={async () => {
+                                    const updated = await ApiClient.updateProjectRoadmapStatus(selectedTitle, rm.id, nextSt);
+                                    setDetailData((prev: any) => (prev ? { ...prev, roadmap: updated } : prev));
+                                  }}
+                                  style={{
+                                    paddingHorizontal: 6,
+                                    paddingVertical: 3,
+                                    borderRadius: 4,
+                                    borderWidth: 1,
+                                    borderColor: rm.status === nextSt ? ROADMAP_STATUS_META[nextSt].color : Theme.colors.border,
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 9.5, fontWeight: '800', color: ROADMAP_STATUS_META[nextSt].color }}>
+                                    {ROADMAP_STATUS_META[nextSt].label}
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })
+                  )}
                 </View>
 
                 {/* DevLog Timeline */}

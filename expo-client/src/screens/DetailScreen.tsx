@@ -4,6 +4,7 @@ import { Theme } from '../theme';
 import { ApiClient } from '../api/ApiClient';
 import { NeumorphView } from '../components/NeumorphView';
 import { QaIssueBoard } from '../components/QaIssueBoard';
+import { BeforeAfterSlider } from '../components/BeforeAfterSlider';
 
 interface Props {
   id: string;
@@ -56,7 +57,7 @@ const renderFormattedContent = (raw?: string, textStyle?: any) => {
         <View key={idx} style={{ backgroundColor: '#0B0F16', borderWidth: 1, borderColor: '#273244', borderRadius: 12, padding: 14, marginVertical: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
             <Text style={{ color: '#00E5FF', fontSize: 11, fontWeight: '900', fontFamily: 'monospace' }}>💻 {langLine.toUpperCase()} SNIPPET</Text>
-            <TouchableOpacity onPress={() => { try { navigator?.clipboard?.writeText(code); } catch {} }}>
+            <TouchableOpacity onPress={() => { try { navigator?.clipboard?.writeText(code); } catch { } }}>
               <Text style={{ color: '#FF6B2C', fontSize: 11, fontWeight: '800', fontFamily: 'monospace' }}>📋 코드 복사</Text>
             </TouchableOpacity>
           </View>
@@ -156,7 +157,7 @@ export const DetailScreen: React.FC<{
       ]);
       setTranslatedTitle(tTitle);
       setTranslatedBody(tBody);
-    } catch {} finally {
+    } catch { } finally {
       setTranslating(false);
     }
   };
@@ -174,7 +175,7 @@ export const DetailScreen: React.FC<{
         setShared(true);
         setTimeout(() => setShared(false), 2500);
       }
-    } catch {}
+    } catch { }
   };
 
   useEffect(() => {
@@ -419,7 +420,9 @@ export const DetailScreen: React.FC<{
         </View>
       )}
 
-      {devlog.image_url ? (
+      {devlog.before_image_url && devlog.image_url ? (
+        <BeforeAfterSlider beforeUrl={devlog.before_image_url} afterUrl={devlog.image_url} />
+      ) : devlog.image_url ? (
         <View style={styles.bannerImageWrapper}>
           <Image source={{ uri: devlog.image_url }} style={styles.bannerImage} resizeMode="cover" />
         </View>
@@ -490,7 +493,7 @@ export const DetailScreen: React.FC<{
         onRequireLogin={onRequireLogin}
       />
       <View style={styles.divider} />
-            <Text style={styles.commentsTitle}>💬 DEV_FEEDBACK & STICKERS ({devlog.comments?.length || 0})</Text>
+      <Text style={styles.commentsTitle}>💬 DEV_FEEDBACK & STICKERS ({devlog.comments?.length || 0})</Text>
       <Text style={{ fontSize: 11.5, color: Theme.colors.textLight, fontFamily: 'monospace', marginBottom: 8 }}>
         {'> 1클릭 도트 응원 스티커 & 버그제보 리액션 (클릭 시 입력 / ⚡ 클릭 시 즉시 등록)'}
       </Text>
@@ -534,7 +537,7 @@ export const DetailScreen: React.FC<{
                   setIsPosting(true);
                   await ApiClient.postComment(id, stk.text);
                   fetchDetail();
-                } catch {} finally {
+                } catch { } finally {
                   setIsPosting(false);
                 }
               }}

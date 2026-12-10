@@ -13,6 +13,9 @@ import IndieLaunchHubModal from '../components/IndieLaunchHubModal';
 import { ProjectHubModal } from '../components/ProjectHubModal';
 import { CrossPromoModal } from '../components/CrossPromoModal';
 import { DevStreakHeatmap } from '../components/DevStreakHeatmap';
+import { CommandPaletteModal } from '../components/CommandPaletteModal';
+import { WeeklyAwardsModal } from '../components/WeeklyAwardsModal';
+import { SfxForgeModal } from '../components/SfxForgeModal';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -51,6 +54,10 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
     return false;
   });
   const [crossPromoOpen, setCrossPromoOpen] = useState<boolean>(false);
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState<boolean>(false);
+  const [weeklyAwardsOpen, setWeeklyAwardsOpen] = useState<boolean>(false);
+  const [sfxForgeOpen, setSfxForgeOpen] = useState<boolean>(false);
+  const [weeklyRankMap, setWeeklyRankMap] = useState<Record<string, number>>({});
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => ApiClient.getBookmarks('devlog'));
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -694,6 +701,9 @@ public class EnemyFollowOptimized : MonoBehaviour
     ApiClient.getJamSquads().then((list) => {
       if (Array.isArray(list)) setJamSquads(list);
     }).catch(() => {});
+    ApiClient.getWeeklyTrending().then((res) => {
+      if (res?.weeklyRankMap) setWeeklyRankMap(res.weeklyRankMap);
+    }).catch(() => {});
     const voterKey = ApiClient.getClientVoterKey();
     ApiClient.getJamEntries(voterKey).then((list) => {
       if (Array.isArray(list) && list.length > 0) {
@@ -707,6 +717,18 @@ public class EnemyFollowOptimized : MonoBehaviour
         if (d.today_visits !== undefined) setVisitStats({ today: d.today_visits, total: d.total_visits });
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -1559,6 +1581,31 @@ public class EnemyFollowOptimized : MonoBehaviour
               >
                 <Text style={[styles.quietActionText, { color: Theme.isDark ? '#FB923C' : '#C2410C' }]}>📣 품앗이·키배포</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => setWeeklyAwardsOpen(true)}
+                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7', borderColor: '#F59E0B' }]}
+              >
+                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#FBBF24' : '#92400E' }]}>🏆 주간 랭킹</Text>
+              </TouchableOpacity>
+              {Platform.OS === 'web' && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => setSfxForgeOpen(true)}
+                  style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(0, 229, 255, 0.14)' : '#ECFEFF', borderColor: '#00E5FF' }]}
+                >
+                  <Text style={[styles.quietActionText, { color: Theme.isDark ? '#00E5FF' : '#0E7490' }]}>🎹 SFX 합성기</Text>
+                </TouchableOpacity>
+              )}
+              {Platform.OS === 'web' && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => setCmdPaletteOpen(true)}
+                  style={[styles.quietAction, { borderColor: '#64748B' }]}
+                >
+                  <Text style={styles.quietActionText}>⌘K 빠른 검색</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
           <View style={[styles.jamFeature, { borderColor: Theme.isDark ? 'rgba(255, 107, 44, 0.45)' : Theme.colors.border }]}>
@@ -2485,6 +2532,7 @@ public class EnemyFollowOptimized : MonoBehaviour
                 setSelectedProjectTitle(seriesTitle);
                 setProjectHubOpen(true);
               }}
+              weeklyRank={weeklyRankMap[String(item.id)]}
             />
           </View>
         )}
@@ -6949,6 +6997,36 @@ public class EnemyFollowOptimized : MonoBehaviour
         username={username}
         onClose={() => setCrossPromoOpen(false)}
         onAuthClick={onAuthClick}
+      />
+      <WeeklyAwardsModal
+        visible={weeklyAwardsOpen}
+        onClose={() => setWeeklyAwardsOpen(false)}
+        onDevLogClick={onDevLogClick}
+        onOpenAssetHub={onOpenAssetHub}
+        onAuthorClick={handleOpenAuthorModal}
+      />
+      <SfxForgeModal
+        visible={sfxForgeOpen}
+        onClose={() => setSfxForgeOpen(false)}
+        onPublished={() => onOpenAssetHub?.()}
+        onRequireLogin={onAuthClick}
+      />
+      <CommandPaletteModal
+        visible={cmdPaletteOpen}
+        onClose={() => setCmdPaletteOpen(false)}
+        logs={logs}
+        onDevLogClick={onDevLogClick}
+        onOpenProject={(title) => {
+          setSelectedProjectTitle(title || null);
+          setProjectHubOpen(true);
+        }}
+        onOpenAssetHub={onOpenAssetHub}
+        onOpenPosting={onPostClick}
+        onOpenCrossPromo={() => setCrossPromoOpen(true)}
+        onOpenWeeklyAwards={() => setWeeklyAwardsOpen(true)}
+        onOpenSfxForge={() => setSfxForgeOpen(true)}
+        onOpenSteamGrowth={() => setSteamGrowthOpen(true)}
+        onToggleTheme={handleToggleTheme}
       />
 
       {liveToastNotif && (

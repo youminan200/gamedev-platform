@@ -19,6 +19,7 @@ interface DevLogCardProps {
   isFollowingAuthor?: boolean;
   onToggleFollowAuthor?: (author: string) => void;
   onSeriesClick?: (seriesTitle: string) => void;
+  weeklyRank?: number;
 }
 
 const isLikelyRenderableImageUrl = (raw?: string | null): boolean => {
@@ -51,6 +52,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
   isFollowingAuthor = false,
   onToggleFollowAuthor,
   onSeriesClick,
+  weeklyRank,
 }) => {
   const [votesA, setVotesA] = useState<number>(Number(devLog.poll_votes_a || 0));
   const [votesB, setVotesB] = useState<number>(Number(devLog.poll_votes_b || 0));
@@ -62,6 +64,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
   const [demoModalOpen, setDemoModalOpen] = useState<boolean>(false);
   const [demoElapsedSec, setDemoElapsedSec] = useState<number>(0);
   const [demoQaOpen, setDemoQaOpen] = useState<boolean>(false);
+  const [beforePeek, setBeforePeek] = useState<boolean>(false);
   const [demoPlays, setDemoPlays] = useState<number>(Number(devLog.demo_plays || 0));
   const [demoPlaySeconds, setDemoPlaySeconds] = useState<number>(Number(devLog.demo_play_seconds || 0));
 
@@ -132,6 +135,13 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
                 {devLog.post_category || '개발일지'} #{devLog.id}
               </Text>
             </View>
+            {Boolean(weeklyRank && weeklyRank >= 1 && weeklyRank <= 3) && (
+              <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 6 }}>
+                <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#11131C', fontFamily: 'monospace' }}>
+                  🏆 WEEKLY #{weeklyRank}
+                </Text>
+              </View>
+            )}
             {Boolean(devLog.is_pinned) && (
               <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 6 }}>
                 <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#11131C' }}>
@@ -183,13 +193,36 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
 
         {/* Thumbnail or Dynamic Engine Forge Banner */}
         {isLikelyRenderableImageUrl(devLog.image_url) && !imgError ? (
-          <View style={[compactSquare && styles.squareMediaBox, { backgroundColor: Theme.colors.insetBg, borderBottomWidth: 1, borderBottomColor: Theme.colors.border }]}>
+          <View style={[compactSquare && styles.squareMediaBox, { backgroundColor: Theme.colors.insetBg, borderBottomWidth: 1, borderBottomColor: Theme.colors.border, position: 'relative' }]}>
             <Image
-              source={{ uri: devLog.image_url! }}
+              source={{ uri: (beforePeek && devLog.before_image_url) ? devLog.before_image_url : devLog.image_url! }}
               style={compactSquare ? styles.thumbnailImageSquare : styles.thumbnailImage}
               resizeMode={devLog.image_url?.startsWith('data:image/') ? 'contain' : 'cover'}
               onError={() => setImgError(true)}
             />
+            {devLog.before_image_url ? (
+              <TouchableOpacity
+                onPress={(e: any) => {
+                  e?.stopPropagation?.();
+                  setBeforePeek((v) => !v);
+                }}
+                style={{
+                  position: 'absolute',
+                  bottom: 8,
+                  right: 8,
+                  backgroundColor: beforePeek ? '#F59E0B' : 'rgba(11, 15, 22, 0.88)',
+                  borderWidth: 1,
+                  borderColor: beforePeek ? '#F59E0B' : '#00E5FF',
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 6,
+                }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '900', color: beforePeek ? '#0B0F16' : '#00E5FF', fontFamily: 'monospace' }}>
+                  {beforePeek ? '🪞 BEFORE (클릭 시 AFTER)' : '🪞 BEFORE/AFTER 전환'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : (() => {
           const isUnreal = devLog.tags?.some(t => t.toLowerCase().includes('unreal'));

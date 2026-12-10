@@ -4,6 +4,7 @@ import { Theme } from '../theme';
 import { ApiClient } from '../api/ApiClient';
 import { NeumorphView } from '../components/NeumorphView';
 import { Asset3DViewer } from '../components/Asset3DViewer';
+import { SfxForgeModal } from '../components/SfxForgeModal';
 import { Asset } from '../models/DevLog';
 
 type SpriteGridMode = '1x1' | '4x1' | '4x4';
@@ -103,6 +104,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
   // New Asset Modal State
   const [modalVisible, setModalVisible] = useState(false);
   const [pixelModalVisible, setPixelModalVisible] = useState(false);
+  const [sfxModalVisible, setSfxModalVisible] = useState(false);
   const [remixTarget, setRemixTarget] = useState<{ url: string; title: string } | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
@@ -820,12 +822,20 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {Platform.OS === 'web' && (
-            <TouchableOpacity
-              style={[styles.uploadButton, { backgroundColor: Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7', borderColor: '#F59E0B' }]}
-              onPress={() => setPixelModalVisible(true)}
-            >
-              <Text style={[styles.uploadButtonText, { color: Theme.isDark ? '#FCD34D' : '#92400E' }]}>🎨 도트 찍기</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity
+                style={[styles.uploadButton, { backgroundColor: Theme.isDark ? 'rgba(0, 229, 255, 0.14)' : '#ECFEFF', borderColor: '#00E5FF' }]}
+                onPress={() => setSfxModalVisible(true)}
+              >
+                <Text style={[styles.uploadButtonText, { color: Theme.isDark ? '#00E5FF' : '#0E7490' }]}>🎹 SFX 합성기</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.uploadButton, { backgroundColor: Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7', borderColor: '#F59E0B' }]}
+                onPress={() => setPixelModalVisible(true)}
+              >
+                <Text style={[styles.uploadButtonText, { color: Theme.isDark ? '#FCD34D' : '#92400E' }]}>🎨 도트 찍기</Text>
+              </TouchableOpacity>
+            </>
           )}
           <TouchableOpacity
             style={styles.uploadButton}
@@ -1009,6 +1019,13 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
           </View>
         </View>
       )}
+
+      <SfxForgeModal
+        visible={sfxModalVisible}
+        onClose={() => setSfxModalVisible(false)}
+        onPublished={fetchAssets}
+        onRequireLogin={onRequireLogin}
+      />
 
       {/* Pixel Studio Modal */}
       <Modal visible={pixelModalVisible} animationType="fade" transparent onRequestClose={() => { setPixelModalVisible(false); setRemixTarget(null); }}>

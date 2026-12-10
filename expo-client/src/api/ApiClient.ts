@@ -1083,10 +1083,10 @@ export const ApiClient = {
     return body;
   },
 
-  // ── Wave 8: Project Hub, GitHub Commits & Streak, QA Issues, Cross-Promo/KeyDrop, Asset Starter Pack ZIP ──
+  // ── Wave 8 & 9: Project Hub (w/ Privacy & Roadmap), GitHub Commits & Streak, QA Issues, Cross-Promo/KeyDrop, Asset Starter Pack ZIP, Weekly Trending ──
   getProjects: async (): Promise<any[]> => {
     try {
-      const response = await fetchWithRetry(`${BASE_URL}/projects`, { method: 'GET' }, 1, 12000);
+      const response = await fetchWithRetry(`${BASE_URL}/projects`, { method: 'GET', headers: ApiClient.getHeaders() }, 1, 12000);
       if (!response.ok) return [];
       return await response.json();
     } catch {
@@ -1094,10 +1094,101 @@ export const ApiClient = {
     }
   },
 
-  getProjectDetail: async (title: string): Promise<any> => {
-    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}`);
+  getProjectDetail: async (title: string, accessCode?: string): Promise<any> => {
+    const codeParam = accessCode && accessCode.trim() ? `?code=${encodeURIComponent(accessCode.trim())}` : '';
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}${codeParam}`, {
+      headers: ApiClient.getHeaders(),
+    });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body?.error || '프로젝트 상세 조회 실패');
+    if (!response.ok) {
+      const err: any = new Error(body?.error || '프로젝트 상세 조회 실패');
+      if (response.status === 403 && body?.is_private) {
+        err.isPrivate = true;
+        err.requiresCode = Boolean(body?.requires_code);
+      }
+      throw err;
+    }
+    return body;
+  },
+
+  updateProjectSettings: async (title: string, data: { is_private: boolean; access_code?: string }): Promise<{ ok: boolean; is_private: boolean; access_code: string }> => {
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}/settings`, {
+      method: 'PATCH',
+      headers: ApiClient.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '프로젝트 공개 설정 저장 실패');
+    return body;
+  },
+
+  createProjectRoadmapItem: async (
+    title: string,
+    data: { title: string; description?: string; status?: 'planned' | 'in_progress' | 'shipped' }
+  ): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}/roadmap`, {
+      method: 'POST',
+      headers: ApiClient.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '로드맵 항목 추가 실패');
+    return body;
+  },
+
+  updateProjectRoadmapStatus: async (
+    title: string,
+    itemId: string,
+    status: 'planned' | 'in_progress' | 'shipped'
+  ): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}/roadmap/${encodeURIComponent(itemId)}`, {
+      method: 'PATCH',
+      headers: ApiClient.getHeaders(),
+      body: JSON.stringify({ status }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '로드맵 상태 변경 실패');
+    return body;
+  },
+
+  upvoteProjectRoadmapItem: async (title: string, itemId: string, voterKey: string): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}/roadmap/${encodeURIComponent(itemId)}/upvote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voterKey }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '추천 투표 실패');
+    return body;
+  },
+
+  getWeeklyTrending: async (): Promise<{
+    topDevLogs: any[];
+    topAssets: any[];
+    topQaHunters: any[];
+    weeklyRankMap: Record<string, number>;
+  }> => {
+    try {
+      const response = await fetchWithRetry(`${BASE_URL}/trending/weekly`, { method: 'GET' }, 1, 12000);
+      if (!response.ok) return { topDevLogs: [], topAssets: [], topQaHunters: [], weeklyRankMap: {} };
+      return await response.json();
+    } catch {
+      return { topDevLogs: [], topAssets: [], topQaHunters: [], weeklyRankMap: {} };
+    }
+  },
+
+  uploadGeneratedAssetData: async (dataUrl: string, filename: string): Promise<{ url: string; filename: string; sizeBytes: number }> => {
+    if (!authToken) throw new Error('에셋을 등록하려면 먼저 로그인해 주세요.');
+    const response = await fetch(`${BASE_URL}/upload-asset`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({ data: dataUrl, filename }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '생성 파일 업로드 실패');
     return body;
   },
 

@@ -17,7 +17,7 @@ const port = process.env.PORT || 3001;
 const JWT_SECRET = process.env.JWT_SECRET || 'devground_super_secret';
 
 const UPLOAD_DIR = path.join(process.cwd(), 'uploads');
-try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch {}
+try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch { }
 
 app.use(cors());
 app.use((_req, res, next) => {
@@ -144,33 +144,34 @@ db.exec(`
 // Schema migration for image_url
 try {
   db.exec(`ALTER TABLE devlogs ADD COLUMN image_url TEXT;`);
-} catch {}
+} catch { }
 try {
   db.exec(`ALTER TABLE assets ADD COLUMN image_url TEXT;`);
-} catch {}
-try { db.exec(`ALTER TABLE assets ADD COLUMN downloads INTEGER DEFAULT 0;`); } catch {}
-try { db.exec(`ALTER TABLE users ADD COLUMN bio TEXT;`); } catch {}
-try { db.exec(`ALTER TABLE users ADD COLUMN engine TEXT;`); } catch {}
-try { db.exec(`ALTER TABLE users ADD COLUMN github_url TEXT;`); } catch {}
-try { db.exec(`ALTER TABLE users ADD COLUMN steam_url TEXT;`); } catch {}
-try { db.exec(`ALTER TABLE users ADD COLUMN itch_url TEXT;`); } catch {}
-try { db.exec(`ALTER TABLE devlogs ADD COLUMN views INTEGER DEFAULT 0;`); } catch {}
-try { db.exec(`ALTER TABLE devlogs ADD COLUMN demo_url TEXT;`); } catch {}
-try { db.exec(`ALTER TABLE devlogs ADD COLUMN is_pinned INTEGER DEFAULT 0;`); } catch {}
-try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_question TEXT;`); } catch {}
-try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_option_a TEXT;`); } catch {}
-try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_option_b TEXT;`); } catch {}
-try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_votes_a INTEGER DEFAULT 0;`); } catch {}
-try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_votes_b INTEGER DEFAULT 0;`); } catch {}
+} catch { }
+try { db.exec(`ALTER TABLE assets ADD COLUMN downloads INTEGER DEFAULT 0;`); } catch { }
+try { db.exec(`ALTER TABLE users ADD COLUMN bio TEXT;`); } catch { }
+try { db.exec(`ALTER TABLE users ADD COLUMN engine TEXT;`); } catch { }
+try { db.exec(`ALTER TABLE users ADD COLUMN github_url TEXT;`); } catch { }
+try { db.exec(`ALTER TABLE users ADD COLUMN steam_url TEXT;`); } catch { }
+try { db.exec(`ALTER TABLE users ADD COLUMN itch_url TEXT;`); } catch { }
+try { db.exec(`ALTER TABLE devlogs ADD COLUMN views INTEGER DEFAULT 0;`); } catch { }
+try { db.exec(`ALTER TABLE devlogs ADD COLUMN demo_url TEXT;`); } catch { }
+try { db.exec(`ALTER TABLE devlogs ADD COLUMN is_pinned INTEGER DEFAULT 0;`); } catch { }
+try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_question TEXT;`); } catch { }
+try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_option_a TEXT;`); } catch { }
+try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_option_b TEXT;`); } catch { }
+try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_votes_a INTEGER DEFAULT 0;`); } catch { }
+try { db.exec(`ALTER TABLE devlogs ADD COLUMN poll_votes_b INTEGER DEFAULT 0;`); } catch { }
+try { db.exec(`ALTER TABLE devlogs ADD COLUMN before_image_url TEXT;`); } catch { }
 try {
   db.prepare("UPDATE devlogs SET poll_question = '보스전 히트스톱(타격 경직) 길이 어느 쪽이 더 손맛이 좋을까요?', poll_option_a = 'A안: 0.06초 (빠르고 경쾌한 템포)', poll_option_b = 'B안: 0.10초 (묵직하고 강한 타격감)' WHERE id = 1 AND (poll_question IS NULL OR poll_question = '')").run();
-} catch {}
+} catch { }
 try {
   db.prepare("UPDATE devlogs SET demo_url = 'https://itch.io/games/tag-roguelike' WHERE id IN (1, 3) AND (demo_url IS NULL OR demo_url = '')").run();
   db.prepare("UPDATE users SET bio = '2D 액션 로그라이크 & 픽셀아트 1인 개발자입니다.', engine = 'Unity', github_url = 'https://github.com', itch_url = 'https://itch.io' WHERE username = 'PixelKnight' AND (bio IS NULL OR bio = '')").run();
   db.prepare("UPDATE users SET bio = '언리얼 엔진 카툰 셰이더 & 그래픽스 테크니컬 아티스트', engine = 'Unreal', github_url = 'https://github.com' WHERE username = 'ShaderWizard' AND (bio IS NULL OR bio = '')").run();
   db.prepare("UPDATE users SET bio = 'Godot 엔진으로 힐링 시뮬레이션 게임을 만듭니다.', engine = 'Godot', itch_url = 'https://itch.io' WHERE username = 'GodotCrafter' AND (bio IS NULL OR bio = '')").run();
-} catch {}
+} catch { }
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS asset_likes (
@@ -761,7 +762,7 @@ try {
     db.prepare('INSERT INTO shoutbox (nickname, message) VALUES (?, ?)').run('PixelKnight', '오늘 보스 페이즈2 패턴 구현 완료! 다들 개발 화이팅하세요 🔥');
     db.prepare('INSERT INTO shoutbox (nickname, message) VALUES (?, ?)').run('GodotCrafter', 'DevGround 오픈 축하합니다! 인디 개발자분들 자주 소통해요 🙌');
   }
-} catch {}
+} catch { }
 
 try {
   const scCount = (db.prepare('SELECT COUNT(*) as c FROM game_showcases').get() as any).c;
@@ -802,10 +803,10 @@ try {
       `UPDATE game_showcases SET thumbnail_url = ? WHERE title LIKE ? AND (thumbnail_url IS NULL OR thumbnail_url = '' OR thumbnail_url LIKE '%images.unsplash.com%')`
     ).run(realThumb, titlePattern);
   }
-} catch {}
+} catch { }
 
 
-try { db.exec('ALTER TABLE assets ADD COLUMN code_snippet TEXT;'); } catch {}
+try { db.exec('ALTER TABLE assets ADD COLUMN code_snippet TEXT;'); } catch { }
 try {
   const sampleSnippet = `using UnityEngine;
 
@@ -826,7 +827,7 @@ public class PlatformerController : MonoBehaviour {
     }
 }`;
   db.prepare("UPDATE assets SET code_snippet = ? WHERE category = 'Code' AND (code_snippet IS NULL OR code_snippet = '')").run(sampleSnippet);
-} catch {}
+} catch { }
 
 try {
   const arcCount = (db.prepare('SELECT COUNT(*) as c FROM arcade_scores').get() as any).c;
@@ -836,7 +837,7 @@ try {
     insArc.run('GodotCrafter', 310);
     insArc.run('ShaderWizard', 250);
   }
-} catch {}
+} catch { }
 
 try {
   const teamCount = (db.prepare('SELECT COUNT(*) as c FROM team_posts').get() as any).c;
@@ -867,7 +868,7 @@ try {
       '카툰 셰이더 및 기본 전투 에셋은 준비되어 있습니다. 네트워크 동기화 및 보스 AI 패턴을 함께 구현할 개발자분 환영합니다!'
     );
   }
-} catch {}
+} catch { }
 
 app.get('/api/arcade/scores', (_req, res) => {
   const rows = db.prepare('SELECT username, MAX(score) as score, MAX(created_at) as created_at FROM arcade_scores GROUP BY username ORDER BY score DESC LIMIT 10').all();
@@ -902,7 +903,7 @@ app.post('/api/teams', (req, res) => {
     String(contact_url || 'https://discord.com').trim(),
     String(description || '').trim()
   );
-  pingIndexNow().catch(() => {});
+  pingIndexNow().catch(() => { });
   const rows = db.prepare('SELECT * FROM team_posts ORDER BY id DESC LIMIT 30').all();
   res.status(201).json(rows);
 });
@@ -960,12 +961,12 @@ app.post('/admin/delete-report/:id', (req, res) => {
 });
 
 
-try { db.exec('ALTER TABLE users ADD COLUMN support_url TEXT;'); } catch {}
-try { db.exec('ALTER TABLE devlogs ADD COLUMN support_url TEXT;'); } catch {}
+try { db.exec('ALTER TABLE users ADD COLUMN support_url TEXT;'); } catch { }
+try { db.exec('ALTER TABLE devlogs ADD COLUMN support_url TEXT;'); } catch { }
 try {
   db.prepare("UPDATE devlogs SET support_url = 'https://store.steampowered.com/genre/Indie/' WHERE support_url IS NULL OR support_url = ''").run();
   db.prepare("UPDATE users SET support_url = 'https://store.steampowered.com/genre/Indie/' WHERE support_url IS NULL OR support_url = ''").run();
-} catch {}
+} catch { }
 
 try {
   const errCount = (db.prepare('SELECT COUNT(*) as c FROM error_wiki').get() as any).c;
@@ -1017,7 +1018,7 @@ try {
       35
     );
   }
-} catch {}
+} catch { }
 
 
 try {
@@ -1025,7 +1026,7 @@ try {
   if (existingErrors < 15) {
     db.prepare('DELETE FROM error_wiki').run();
     const insErr = db.prepare('INSERT INTO error_wiki (engine, error_title, cause, solution, code_fix, author, helpful_count) VALUES (?, ?, ?, ?, ?, ?, ?)');
-    const allSeeds = [{"engine":"Unity (C# CS코드)","error_title":"CS0103: The name \"...\" does not exist in the current context","cause":"선언하지 않은 변수명/함수명을 사용했거나 대소문자 오타(예: transform vs Transform, gameobject vs gameObject), 또는 중괄호 { } 지역변수 범위를 벗어났을 때 발생합니다.","solution":"1) 변수/함수 이름의 대소문자 철자를 확인하세요. 2) 특정 함수 안에서 선언한 지역변수를 다른 함수에서 쓰려면 클래스 상단 멤버 변수로 빼주세요.","code_fix":"// 클래스 상단에 멤버 변수로 선언해야 모든 함수(Start, Update)에서 접근 가능:\nprivate float moveSpeed = 5f;","author":"Unity Doctor","helpful_count":68},{"engine":"Unity (C# CS코드)","error_title":"CS0246: The type or namespace name \"...\" could not be found (are you missing a using directive?)","cause":"UI(Image, Text, Button), TextMeshPro, SceneManager 등을 사용할 때 상단 네임스페이스(using) 선언이 빠졌거나 Assembly Definition(.asmdef) 참조가 누락되었을 때 발생합니다.","solution":"스크립트 최상단에 필요한 using 구문을 추가하세요. 패키지(TMPro, InputSystem 등)를 쓰는 경우 .asmdef 파일의 References에 해당 모듈을 추가하세요.","code_fix":"using UnityEngine;\nusing UnityEngine.UI; // Image, Button, Slider 사용 시 필수\nusing UnityEngine.SceneManagement; // SceneManager 사용 시 필수\nusing TMPro; // TextMeshProUGUI 사용 시 필수","author":"Unity Doctor","helpful_count":64},{"engine":"Unity (C# CS코드)","error_title":"CS1061: \"...\" does not contain a definition for \"...\" and no accessible extension method","cause":"해당 컴포넌트나 클래스에 존재하지 않는 함수/속성을 호출했거나(예: Transform에 velocity 호출), 내 스크립트 이름을 Unity 내장 컴포넌트 이름(예: Camera.cs, Light.cs)과 똑같이 지어 충돌났을 때 발생합니다.","solution":"1) 호출 대상 타입이 맞는지 확인하세요(속도는 Transform이 아니라 Rigidbody에 있음). 2) 본인이 만든 C# 파일 이름이 Unity 내장 클래스명과 겹치면 파일명을 변경하세요.","code_fix":"// 잘못된 예: transform.velocity = Vector3.zero;\n// 올바른 예:\nGetComponent<Rigidbody>().linearVelocity = Vector3.zero;","author":"Unity Doctor","helpful_count":59},{"engine":"Unity (C# CS코드)","error_title":"CS0029: Cannot implicitly convert type \"double\" to \"float\" (또는 \"float\" to \"int\")","cause":"C#에서 소수점 숫자 뒤에 f를 붙이지 않으면 기본적으로 double 타입으로 인식되어 float 변수에 넣을 때 에러가 발생합니다.","solution":"모든 소수점 숫자 뒤에 알파벳 f를 붙이거나(예: 3.5f), 정수형(int) 변수에 넣을 때는 Mathf.RoundToInt() 또는 (int) 캐스팅을 사용하세요.","code_fix":"float speed = 5.5f; // 소수점 뒤에 반드시 f 붙이기!\nint damage = Mathf.RoundToInt(speed * 2.3f);","author":"Unity Doctor","helpful_count":55},{"engine":"Unity (C# CS코드)","error_title":"CS1612: Cannot modify the return value of \"Transform.position\" because it is not a variable","cause":"transform.position.x = 5f; 처럼 구조체(Vector3) 프로퍼티의 개별 값(x, y, z)을 직접 수정하려고 할 때 발생합니다.","solution":"Vector3 임시 변수에 먼저 담아서 값을 수정한 뒤 transform.position에 통째로 다시 대입하거나 new Vector3()를 사용하세요.","code_fix":"// transform.position.x = 5f; (에러 발생!)\nVector3 pos = transform.position;\npos.x = 5f;\ntransform.position = pos;","author":"Unity Doctor","helpful_count":61},{"engine":"Unity (C# CS코드)","error_title":"CS0120: An object reference is required for the non-static field, method, or property","cause":"실제 생성된 오브젝트(인스턴스)가 아니라 클래스 이름 자체(예: PlayerController.Jump())로 일반 함수나 변수를 호출했을 때 발생합니다.","solution":"GetComponent<T>() 또는 FindFirstObjectByType<T>()로 실제 오브젝트 참조를 가져오거나, 싱글톤(Instance) 패턴을 사용하세요.","code_fix":"// 클래스명이 아니라 실제 인스턴스 변수를 통해 호출해야 합니다:\nPlayerController player = FindFirstObjectByType<PlayerController>();\nplayer.Jump();","author":"Unity Doctor","helpful_count":48},{"engine":"Unity (C# CS코드)","error_title":"CS0161: Not all code paths return a value","cause":"반환형(int, bool, float 등)이 있는 함수에서 if문 안에만 return이 있고 else나 함수 끝부분에 return이 빠졌을 때 발생합니다.","solution":"함수의 맨 마지막 줄(모든 조건문이 끝난 뒤)에 기본 반환값(return false; 또는 return 0;)을 반드시 추가하세요.","code_fix":"bool CanAttack(int mp) {\n    if (mp >= 10) return true;\n    return false; // 모든 경로에서 반환 보장\n}","author":"Unity Doctor","helpful_count":43},{"engine":"Unity (C# CS코드)","error_title":"CS0618 / CS0619: \"...\" is obsolete (Unity 6 구버전 API 경고/에러)","cause":"Unity 2023 / Unity 6로 업데이트하면서 구버전 API(예: rb.velocity, FindObjectOfType, Application.LoadLevel)가 신버전 API로 대체되었을 때 발생합니다.","solution":"rb.velocity는 rb.linearVelocity로, FindObjectOfType<T>()는 FindFirstObjectByType<T>()로, Application.LoadLevel은 SceneManager.LoadScene으로 교체하세요.","code_fix":"// Unity 6 최신 표준 API:\nrb.linearVelocity = new Vector2(moveX, rb.linearVelocity.y);\nvar manager = Object.FindFirstObjectByType<GameManager>();","author":"Unity Doctor","helpful_count":52},{"engine":"Unity (런타임 예외)","error_title":"NullReferenceException: Object reference not set to an instance of an object","cause":"Inspector에서 슬롯 연결을 깜빡했거나, GetComponent<T>()가 실패해 null인 변수의 함수/속성을 호출할 때 발생합니다.","solution":"1) 콘솔 에러를 더블클릭해 해당 줄의 변수 중 어떤 것이 비어있는지 확인하세요. 2) Inspector 슬롯에 프리팹/오브젝트를 드래그해 넣거나 Awake()에서 GetComponent로 초기화하세요.","code_fix":"void Awake() {\n    if (rb == null) rb = GetComponent<Rigidbody2D>();\n}\n// 사용 시 null 방어:\nrb?.AddForce(Vector2.up * 5f, ForceMode2D.Impulse);","author":"PixelKnight","helpful_count":95},{"engine":"Unity (런타임 예외)","error_title":"MissingReferenceException: The object of type \"...\" has been destroyed but you are still trying to access it","cause":"Destroy(gameObject)로 이미 파괴된 오브젝트를 코루틴(Coroutine), 이벤트 리스너, 또는 리스트에서 계속 참조해 움직이려 할 때 발생합니다.","solution":"오브젝트 파괴 전 OnDisable()/OnDestroy()에서 코루틴과 이벤트를 해제하고, 접근 전 if (target != null && target.gameObject != null) 체크를 추가하세요.","code_fix":"void OnDestroy() {\n    StopAllCoroutines(); // 파괴 시 실행 중인 코루틴 종료\n}\n// 타겟 접근 전 체크:\nif (enemy != null) enemy.transform.LookAt(transform);","author":"PixelKnight","helpful_count":57},{"engine":"Unity (런타임 예외)","error_title":"UnassignedReferenceException: The variable \"...\" of \"...\" has not been assigned","cause":"public 또는 [SerializeField]로 선언한 변수 슬롯에 Inspector 창에서 아무 오브젝트도 연결(드래그 앤 드롭)하지 않고 플레이했을 때 발생합니다.","solution":"Hierarchy 창에서 해당 스크립트가 붙은 오브젝트를 클릭한 뒤, Inspector 창의 빈 슬롯(None)에 알맞은 오브젝트나 프리팹을 끌어다 놓으세요.","code_fix":"[SerializeField] private GameObject bulletPrefab; // Inspector에서 프리팹 연결 필수!","author":"Unity Doctor","helpful_count":63},{"engine":"Unity (런타임 예외)","error_title":"IndexOutOfRangeException: Index was outside the bounds of the array (또는 ArgumentOutOfRangeException)","cause":"배열이나 List의 크기보다 큰 인덱스(예: 길이 3인 배열에서 array[3] 또는 array[-1])에 접근했을 때 발생합니다.","solution":"배열 인덱스는 0부터 (Length - 1)까지입니다. 접근 전에 if (index >= 0 && index < list.Count) 조건으로 범위를 먼저 검사하세요.","code_fix":"if (index >= 0 && index < items.Count) {\n    var item = items[index];\n}","author":"Unity Doctor","helpful_count":54},{"engine":"Unity (런타임 예외)","error_title":"InvalidOperationException: You are trying to read Input using the UnityEngine.Input class, but you have switched active Input handling to Input System package","cause":"새로운 Input System 패키지를 설치해 놓고 코드에서는 옛날 방식인 Input.GetKeyDown()이나 Input.GetAxis()를 사용했을 때 발생합니다.","solution":"Edit → Project Settings → Player → Other Settings → [Active Input Handling] 옵션을 \"Both (둘 다 사용)\"으로 변경하고 에디터를 재시작하면 구버전/신버전 입력 코드가 모두 정상 작동합니다!","code_fix":"// Project Settings > Player > Active Input Handling -> \"Both\" 선택 시 즉시 해결!","author":"Unity Doctor","helpful_count":82},{"engine":"Unity (런타임 예외)","error_title":"InvalidOperationException: Collection was modified; enumeration operation may not execute","cause":"foreach 반복문으로 List나 Dictionary를 순회하는 도중에 list.Remove()나 list.Add()로 요소를 삭제/추가했을 때 발생합니다.","solution":"요소를 삭제할 때는 foreach 대신 역방향 for문(for int i = list.Count - 1; i >= 0; i--)을 사용하세요.","code_fix":"for (int i = enemies.Count - 1; i >= 0; i--) {\n    if (enemies[i].hp <= 0) enemies.RemoveAt(i);\n}","author":"Unity Doctor","helpful_count":49},{"engine":"Unity (물리/UI/셰이더)","error_title":"OnTriggerEnter2D / OnCollisionEnter 충돌 함수가 전혀 실행되지 않는 현상","cause":"1) 두 오브젝트 중 최소 하나에 Rigidbody(2D)가 없거나 2) 2D 프로젝트에서 2D가 빠진 OnTriggerEnter(3D용)를 썼거나 3) 함수명 대소문자 오타가 있을 때 발생합니다.","solution":"충돌하는 두 오브젝트 모두 Collider를 붙이고, 움직이는 쪽에 반드시 Rigidbody2D를 추가하세요. 2D 게임은 BoxCollider2D + Rigidbody2D + OnTriggerEnter2D(Collider2D other) 세트를 정확히 맞춰야 합니다.","code_fix":"// 2D 게임에서는 반드시 끝에 2D가 붙어야 합니다!\nprivate void OnTriggerEnter2D(Collider2D other) {\n    if (other.CompareTag(\"Player\")) Debug.Log(\"충돌 감지 성공!\");\n}","author":"PixelKnight","helpful_count":88},{"engine":"Unity (물리/UI/셰이더)","error_title":"UI 버튼(Button)이 마우스로 클릭해도 전혀 눌리지 않는 현상","cause":"1) 씬에 EventSystem 오브젝트가 삭제되었거나 2) 버튼 위에 투명한 다른 UI Image/Panel(Raycast Target 체크됨)이 덮고 있어서 클릭을 가로챌 때 발생합니다.","solution":"Hierarchy에 EventSystem이 있는지 확인하고, 버튼 앞을 가리는 배경/장식용 Image나 Text의 Inspector에서 [Raycast Target] 체크를 해제하세요.","code_fix":"// 장식용 텍스트/이미지는 Inspector에서 Raycast Target 체크 해제!","author":"Unity Doctor","helpful_count":73},{"engine":"Unity (물리/UI/셰이더)","error_title":"셰이더/머티리얼이 분홍색(Magenta / Pink)으로 깨져서 보이는 현상","cause":"Built-in 렌더 파이프라인용 에셋을 URP(Universal Render Pipeline) 프로젝트로 가져왔을 때 셰이더 호환이 깨져서 발생합니다.","solution":"상단 메뉴 Window → Rendering → Render Pipeline Converter를 열고 [Built-in to URP → Material Upgrade]를 체크한 뒤 Initialize And Convert를 클릭하면 1초 만에 해결됩니다.","code_fix":"// Window > Rendering > Render Pipeline Converter > Material Upgrade 실행","author":"ShaderWizard","helpful_count":79},{"engine":"Unity (물리/UI/셰이더)","error_title":"캐릭터 이동 시 화면이나 카메라가 미세하게 덜덜 떨리는 현상 (Camera Jitter)","cause":"Rigidbody 물리 이동은 FixedUpdate에서 처리되는데 카메라가 일반 Update에서 따라가거나 Rigidbody Interpolation 설정이 꺼져 있을 때 발생합니다.","solution":"1) 캐릭터 Rigidbody(2D)의 Interpolate 옵션을 [Interpolate]로 변경하고 2) 카메라 추적 코드는 Update() 대신 LateUpdate() 안에 작성하세요.","code_fix":"void LateUpdate() {\n    transform.position = Vector3.Lerp(transform.position, target.position + offset, Time.deltaTime * 10f);\n}","author":"PixelKnight","helpful_count":62},{"engine":"Unity (빌드/배포)","error_title":"Android IL2CPP 빌드 실패 (Gradle build failed / NDK not found / CommandInvokationFailure)","cause":"프로젝트 폴더 경로에 한글이나 공백이 들어있거나, Unity Hub의 Android SDK/NDK/JDK 경로가 꼬였을 때 발생합니다.","solution":"1) 프로젝트 폴더 경로를 순수 영문(예: C:/Games/MyProject)으로 변경 2) Edit → Preferences → External Tools에서 Android SDK/NDK/JDK 체크를 껐다 켜서 리셋 3) Library/Bee 폴더 삭제 후 재빌드하세요.","code_fix":"// 1순위 해결책: 프로젝트 상위 폴더 이름에 한글(예: 바탕화면, 새 폴더)이 있으면 영문 폴더로 이동!","author":"PixelKnight","helpful_count":76},{"engine":"Unity (빌드/배포)","error_title":"WebGL 빌드 후 브라우저에서 90%에서 멈추거나 Decompression Fallback 에러 발생","cause":"웹 호스팅 서버가 Brotli/Gzip 압축 헤더를 지원하지 않는데 압축 설정이 켜져 있을 때 발생합니다.","solution":"File → Build Settings → Player Settings → Publishing Settings에서 [Decompression Fallback]을 체크하거나, [Compression Format]을 Disabled로 변경 후 빌드하면 모든 웹 서버(Itch.io, Vercel, GitHub Pages)에서 100% 실행됩니다.","code_fix":"// Player Settings > WebGL > Publishing Settings > Compression Format: Disabled 또는 Decompression Fallback 체크","author":"Unity Doctor","helpful_count":67},{"engine":"Unreal 5","error_title":"PackagingResults: Error: Unknown Cook Failure (ExitCode=25)","cause":"삭제된 에셋을 참조하는 블루프린트 Redirector가 남아 있거나 컴파일 에러가 있는 노드가 남아 있을 때 발생합니다.","solution":"Content 폴더 우클릭 → [Fix Up Redirectors] 실행 후 프로젝트 폴더의 Saved, Intermediate, DerivedDataCache 폴더를 지우고 다시 패키징하세요.","code_fix":"// Output Log에서 빨간색 Error: 줄을 찾아 해당 블루프린트 재컴파일 및 저장","author":"ShaderWizard","helpful_count":45},{"engine":"Godot 4","error_title":"Invalid get index \"...\" (on base: \"Nil\" / \"null instance\") 및 한글 깨짐","cause":"$NodePath 경로가 잘못되어 노드를 못 찾았거나(@onready 이전에 호출), 기본 폰트에 한글이 없을 때 발생합니다.","solution":"노드를 참조할 때는 변수 앞에 @onready를 붙이거나 Scene Tree에서 노드를 Ctrl+드래그하여 정확한 %UniqueName 경로를 사용하세요.","code_fix":"@onready var player_sprite: Sprite2D = $Sprite2D\n# _ready() 이후에 안전하게 접근 가능","author":"GodotCrafter","helpful_count":44}];
+    const allSeeds = [{ "engine": "Unity (C# CS코드)", "error_title": "CS0103: The name \"...\" does not exist in the current context", "cause": "선언하지 않은 변수명/함수명을 사용했거나 대소문자 오타(예: transform vs Transform, gameobject vs gameObject), 또는 중괄호 { } 지역변수 범위를 벗어났을 때 발생합니다.", "solution": "1) 변수/함수 이름의 대소문자 철자를 확인하세요. 2) 특정 함수 안에서 선언한 지역변수를 다른 함수에서 쓰려면 클래스 상단 멤버 변수로 빼주세요.", "code_fix": "// 클래스 상단에 멤버 변수로 선언해야 모든 함수(Start, Update)에서 접근 가능:\nprivate float moveSpeed = 5f;", "author": "Unity Doctor", "helpful_count": 68 }, { "engine": "Unity (C# CS코드)", "error_title": "CS0246: The type or namespace name \"...\" could not be found (are you missing a using directive?)", "cause": "UI(Image, Text, Button), TextMeshPro, SceneManager 등을 사용할 때 상단 네임스페이스(using) 선언이 빠졌거나 Assembly Definition(.asmdef) 참조가 누락되었을 때 발생합니다.", "solution": "스크립트 최상단에 필요한 using 구문을 추가하세요. 패키지(TMPro, InputSystem 등)를 쓰는 경우 .asmdef 파일의 References에 해당 모듈을 추가하세요.", "code_fix": "using UnityEngine;\nusing UnityEngine.UI; // Image, Button, Slider 사용 시 필수\nusing UnityEngine.SceneManagement; // SceneManager 사용 시 필수\nusing TMPro; // TextMeshProUGUI 사용 시 필수", "author": "Unity Doctor", "helpful_count": 64 }, { "engine": "Unity (C# CS코드)", "error_title": "CS1061: \"...\" does not contain a definition for \"...\" and no accessible extension method", "cause": "해당 컴포넌트나 클래스에 존재하지 않는 함수/속성을 호출했거나(예: Transform에 velocity 호출), 내 스크립트 이름을 Unity 내장 컴포넌트 이름(예: Camera.cs, Light.cs)과 똑같이 지어 충돌났을 때 발생합니다.", "solution": "1) 호출 대상 타입이 맞는지 확인하세요(속도는 Transform이 아니라 Rigidbody에 있음). 2) 본인이 만든 C# 파일 이름이 Unity 내장 클래스명과 겹치면 파일명을 변경하세요.", "code_fix": "// 잘못된 예: transform.velocity = Vector3.zero;\n// 올바른 예:\nGetComponent<Rigidbody>().linearVelocity = Vector3.zero;", "author": "Unity Doctor", "helpful_count": 59 }, { "engine": "Unity (C# CS코드)", "error_title": "CS0029: Cannot implicitly convert type \"double\" to \"float\" (또는 \"float\" to \"int\")", "cause": "C#에서 소수점 숫자 뒤에 f를 붙이지 않으면 기본적으로 double 타입으로 인식되어 float 변수에 넣을 때 에러가 발생합니다.", "solution": "모든 소수점 숫자 뒤에 알파벳 f를 붙이거나(예: 3.5f), 정수형(int) 변수에 넣을 때는 Mathf.RoundToInt() 또는 (int) 캐스팅을 사용하세요.", "code_fix": "float speed = 5.5f; // 소수점 뒤에 반드시 f 붙이기!\nint damage = Mathf.RoundToInt(speed * 2.3f);", "author": "Unity Doctor", "helpful_count": 55 }, { "engine": "Unity (C# CS코드)", "error_title": "CS1612: Cannot modify the return value of \"Transform.position\" because it is not a variable", "cause": "transform.position.x = 5f; 처럼 구조체(Vector3) 프로퍼티의 개별 값(x, y, z)을 직접 수정하려고 할 때 발생합니다.", "solution": "Vector3 임시 변수에 먼저 담아서 값을 수정한 뒤 transform.position에 통째로 다시 대입하거나 new Vector3()를 사용하세요.", "code_fix": "// transform.position.x = 5f; (에러 발생!)\nVector3 pos = transform.position;\npos.x = 5f;\ntransform.position = pos;", "author": "Unity Doctor", "helpful_count": 61 }, { "engine": "Unity (C# CS코드)", "error_title": "CS0120: An object reference is required for the non-static field, method, or property", "cause": "실제 생성된 오브젝트(인스턴스)가 아니라 클래스 이름 자체(예: PlayerController.Jump())로 일반 함수나 변수를 호출했을 때 발생합니다.", "solution": "GetComponent<T>() 또는 FindFirstObjectByType<T>()로 실제 오브젝트 참조를 가져오거나, 싱글톤(Instance) 패턴을 사용하세요.", "code_fix": "// 클래스명이 아니라 실제 인스턴스 변수를 통해 호출해야 합니다:\nPlayerController player = FindFirstObjectByType<PlayerController>();\nplayer.Jump();", "author": "Unity Doctor", "helpful_count": 48 }, { "engine": "Unity (C# CS코드)", "error_title": "CS0161: Not all code paths return a value", "cause": "반환형(int, bool, float 등)이 있는 함수에서 if문 안에만 return이 있고 else나 함수 끝부분에 return이 빠졌을 때 발생합니다.", "solution": "함수의 맨 마지막 줄(모든 조건문이 끝난 뒤)에 기본 반환값(return false; 또는 return 0;)을 반드시 추가하세요.", "code_fix": "bool CanAttack(int mp) {\n    if (mp >= 10) return true;\n    return false; // 모든 경로에서 반환 보장\n}", "author": "Unity Doctor", "helpful_count": 43 }, { "engine": "Unity (C# CS코드)", "error_title": "CS0618 / CS0619: \"...\" is obsolete (Unity 6 구버전 API 경고/에러)", "cause": "Unity 2023 / Unity 6로 업데이트하면서 구버전 API(예: rb.velocity, FindObjectOfType, Application.LoadLevel)가 신버전 API로 대체되었을 때 발생합니다.", "solution": "rb.velocity는 rb.linearVelocity로, FindObjectOfType<T>()는 FindFirstObjectByType<T>()로, Application.LoadLevel은 SceneManager.LoadScene으로 교체하세요.", "code_fix": "// Unity 6 최신 표준 API:\nrb.linearVelocity = new Vector2(moveX, rb.linearVelocity.y);\nvar manager = Object.FindFirstObjectByType<GameManager>();", "author": "Unity Doctor", "helpful_count": 52 }, { "engine": "Unity (런타임 예외)", "error_title": "NullReferenceException: Object reference not set to an instance of an object", "cause": "Inspector에서 슬롯 연결을 깜빡했거나, GetComponent<T>()가 실패해 null인 변수의 함수/속성을 호출할 때 발생합니다.", "solution": "1) 콘솔 에러를 더블클릭해 해당 줄의 변수 중 어떤 것이 비어있는지 확인하세요. 2) Inspector 슬롯에 프리팹/오브젝트를 드래그해 넣거나 Awake()에서 GetComponent로 초기화하세요.", "code_fix": "void Awake() {\n    if (rb == null) rb = GetComponent<Rigidbody2D>();\n}\n// 사용 시 null 방어:\nrb?.AddForce(Vector2.up * 5f, ForceMode2D.Impulse);", "author": "PixelKnight", "helpful_count": 95 }, { "engine": "Unity (런타임 예외)", "error_title": "MissingReferenceException: The object of type \"...\" has been destroyed but you are still trying to access it", "cause": "Destroy(gameObject)로 이미 파괴된 오브젝트를 코루틴(Coroutine), 이벤트 리스너, 또는 리스트에서 계속 참조해 움직이려 할 때 발생합니다.", "solution": "오브젝트 파괴 전 OnDisable()/OnDestroy()에서 코루틴과 이벤트를 해제하고, 접근 전 if (target != null && target.gameObject != null) 체크를 추가하세요.", "code_fix": "void OnDestroy() {\n    StopAllCoroutines(); // 파괴 시 실행 중인 코루틴 종료\n}\n// 타겟 접근 전 체크:\nif (enemy != null) enemy.transform.LookAt(transform);", "author": "PixelKnight", "helpful_count": 57 }, { "engine": "Unity (런타임 예외)", "error_title": "UnassignedReferenceException: The variable \"...\" of \"...\" has not been assigned", "cause": "public 또는 [SerializeField]로 선언한 변수 슬롯에 Inspector 창에서 아무 오브젝트도 연결(드래그 앤 드롭)하지 않고 플레이했을 때 발생합니다.", "solution": "Hierarchy 창에서 해당 스크립트가 붙은 오브젝트를 클릭한 뒤, Inspector 창의 빈 슬롯(None)에 알맞은 오브젝트나 프리팹을 끌어다 놓으세요.", "code_fix": "[SerializeField] private GameObject bulletPrefab; // Inspector에서 프리팹 연결 필수!", "author": "Unity Doctor", "helpful_count": 63 }, { "engine": "Unity (런타임 예외)", "error_title": "IndexOutOfRangeException: Index was outside the bounds of the array (또는 ArgumentOutOfRangeException)", "cause": "배열이나 List의 크기보다 큰 인덱스(예: 길이 3인 배열에서 array[3] 또는 array[-1])에 접근했을 때 발생합니다.", "solution": "배열 인덱스는 0부터 (Length - 1)까지입니다. 접근 전에 if (index >= 0 && index < list.Count) 조건으로 범위를 먼저 검사하세요.", "code_fix": "if (index >= 0 && index < items.Count) {\n    var item = items[index];\n}", "author": "Unity Doctor", "helpful_count": 54 }, { "engine": "Unity (런타임 예외)", "error_title": "InvalidOperationException: You are trying to read Input using the UnityEngine.Input class, but you have switched active Input handling to Input System package", "cause": "새로운 Input System 패키지를 설치해 놓고 코드에서는 옛날 방식인 Input.GetKeyDown()이나 Input.GetAxis()를 사용했을 때 발생합니다.", "solution": "Edit → Project Settings → Player → Other Settings → [Active Input Handling] 옵션을 \"Both (둘 다 사용)\"으로 변경하고 에디터를 재시작하면 구버전/신버전 입력 코드가 모두 정상 작동합니다!", "code_fix": "// Project Settings > Player > Active Input Handling -> \"Both\" 선택 시 즉시 해결!", "author": "Unity Doctor", "helpful_count": 82 }, { "engine": "Unity (런타임 예외)", "error_title": "InvalidOperationException: Collection was modified; enumeration operation may not execute", "cause": "foreach 반복문으로 List나 Dictionary를 순회하는 도중에 list.Remove()나 list.Add()로 요소를 삭제/추가했을 때 발생합니다.", "solution": "요소를 삭제할 때는 foreach 대신 역방향 for문(for int i = list.Count - 1; i >= 0; i--)을 사용하세요.", "code_fix": "for (int i = enemies.Count - 1; i >= 0; i--) {\n    if (enemies[i].hp <= 0) enemies.RemoveAt(i);\n}", "author": "Unity Doctor", "helpful_count": 49 }, { "engine": "Unity (물리/UI/셰이더)", "error_title": "OnTriggerEnter2D / OnCollisionEnter 충돌 함수가 전혀 실행되지 않는 현상", "cause": "1) 두 오브젝트 중 최소 하나에 Rigidbody(2D)가 없거나 2) 2D 프로젝트에서 2D가 빠진 OnTriggerEnter(3D용)를 썼거나 3) 함수명 대소문자 오타가 있을 때 발생합니다.", "solution": "충돌하는 두 오브젝트 모두 Collider를 붙이고, 움직이는 쪽에 반드시 Rigidbody2D를 추가하세요. 2D 게임은 BoxCollider2D + Rigidbody2D + OnTriggerEnter2D(Collider2D other) 세트를 정확히 맞춰야 합니다.", "code_fix": "// 2D 게임에서는 반드시 끝에 2D가 붙어야 합니다!\nprivate void OnTriggerEnter2D(Collider2D other) {\n    if (other.CompareTag(\"Player\")) Debug.Log(\"충돌 감지 성공!\");\n}", "author": "PixelKnight", "helpful_count": 88 }, { "engine": "Unity (물리/UI/셰이더)", "error_title": "UI 버튼(Button)이 마우스로 클릭해도 전혀 눌리지 않는 현상", "cause": "1) 씬에 EventSystem 오브젝트가 삭제되었거나 2) 버튼 위에 투명한 다른 UI Image/Panel(Raycast Target 체크됨)이 덮고 있어서 클릭을 가로챌 때 발생합니다.", "solution": "Hierarchy에 EventSystem이 있는지 확인하고, 버튼 앞을 가리는 배경/장식용 Image나 Text의 Inspector에서 [Raycast Target] 체크를 해제하세요.", "code_fix": "// 장식용 텍스트/이미지는 Inspector에서 Raycast Target 체크 해제!", "author": "Unity Doctor", "helpful_count": 73 }, { "engine": "Unity (물리/UI/셰이더)", "error_title": "셰이더/머티리얼이 분홍색(Magenta / Pink)으로 깨져서 보이는 현상", "cause": "Built-in 렌더 파이프라인용 에셋을 URP(Universal Render Pipeline) 프로젝트로 가져왔을 때 셰이더 호환이 깨져서 발생합니다.", "solution": "상단 메뉴 Window → Rendering → Render Pipeline Converter를 열고 [Built-in to URP → Material Upgrade]를 체크한 뒤 Initialize And Convert를 클릭하면 1초 만에 해결됩니다.", "code_fix": "// Window > Rendering > Render Pipeline Converter > Material Upgrade 실행", "author": "ShaderWizard", "helpful_count": 79 }, { "engine": "Unity (물리/UI/셰이더)", "error_title": "캐릭터 이동 시 화면이나 카메라가 미세하게 덜덜 떨리는 현상 (Camera Jitter)", "cause": "Rigidbody 물리 이동은 FixedUpdate에서 처리되는데 카메라가 일반 Update에서 따라가거나 Rigidbody Interpolation 설정이 꺼져 있을 때 발생합니다.", "solution": "1) 캐릭터 Rigidbody(2D)의 Interpolate 옵션을 [Interpolate]로 변경하고 2) 카메라 추적 코드는 Update() 대신 LateUpdate() 안에 작성하세요.", "code_fix": "void LateUpdate() {\n    transform.position = Vector3.Lerp(transform.position, target.position + offset, Time.deltaTime * 10f);\n}", "author": "PixelKnight", "helpful_count": 62 }, { "engine": "Unity (빌드/배포)", "error_title": "Android IL2CPP 빌드 실패 (Gradle build failed / NDK not found / CommandInvokationFailure)", "cause": "프로젝트 폴더 경로에 한글이나 공백이 들어있거나, Unity Hub의 Android SDK/NDK/JDK 경로가 꼬였을 때 발생합니다.", "solution": "1) 프로젝트 폴더 경로를 순수 영문(예: C:/Games/MyProject)으로 변경 2) Edit → Preferences → External Tools에서 Android SDK/NDK/JDK 체크를 껐다 켜서 리셋 3) Library/Bee 폴더 삭제 후 재빌드하세요.", "code_fix": "// 1순위 해결책: 프로젝트 상위 폴더 이름에 한글(예: 바탕화면, 새 폴더)이 있으면 영문 폴더로 이동!", "author": "PixelKnight", "helpful_count": 76 }, { "engine": "Unity (빌드/배포)", "error_title": "WebGL 빌드 후 브라우저에서 90%에서 멈추거나 Decompression Fallback 에러 발생", "cause": "웹 호스팅 서버가 Brotli/Gzip 압축 헤더를 지원하지 않는데 압축 설정이 켜져 있을 때 발생합니다.", "solution": "File → Build Settings → Player Settings → Publishing Settings에서 [Decompression Fallback]을 체크하거나, [Compression Format]을 Disabled로 변경 후 빌드하면 모든 웹 서버(Itch.io, Vercel, GitHub Pages)에서 100% 실행됩니다.", "code_fix": "// Player Settings > WebGL > Publishing Settings > Compression Format: Disabled 또는 Decompression Fallback 체크", "author": "Unity Doctor", "helpful_count": 67 }, { "engine": "Unreal 5", "error_title": "PackagingResults: Error: Unknown Cook Failure (ExitCode=25)", "cause": "삭제된 에셋을 참조하는 블루프린트 Redirector가 남아 있거나 컴파일 에러가 있는 노드가 남아 있을 때 발생합니다.", "solution": "Content 폴더 우클릭 → [Fix Up Redirectors] 실행 후 프로젝트 폴더의 Saved, Intermediate, DerivedDataCache 폴더를 지우고 다시 패키징하세요.", "code_fix": "// Output Log에서 빨간색 Error: 줄을 찾아 해당 블루프린트 재컴파일 및 저장", "author": "ShaderWizard", "helpful_count": 45 }, { "engine": "Godot 4", "error_title": "Invalid get index \"...\" (on base: \"Nil\" / \"null instance\") 및 한글 깨짐", "cause": "$NodePath 경로가 잘못되어 노드를 못 찾았거나(@onready 이전에 호출), 기본 폰트에 한글이 없을 때 발생합니다.", "solution": "노드를 참조할 때는 변수 앞에 @onready를 붙이거나 Scene Tree에서 노드를 Ctrl+드래그하여 정확한 %UniqueName 경로를 사용하세요.", "code_fix": "@onready var player_sprite: Sprite2D = $Sprite2D\n# _ready() 이후에 안전하게 접근 가능", "author": "GodotCrafter", "helpful_count": 44 }];
     for (const item of allSeeds) {
       insErr.run(item.engine, item.error_title, item.cause, item.solution, item.code_fix, item.author, item.helpful_count);
     }
@@ -1159,7 +1160,7 @@ app.post('/api/showcases', (req, res) => {
     thumbnail_url ? String(thumbnail_url).trim() : '',
     String(description || '').trim()
   );
-  pingIndexNow().catch(() => {});
+  pingIndexNow().catch(() => { });
   const rows = db.prepare('SELECT * FROM game_showcases ORDER BY id DESC LIMIT 30').all();
   res.status(201).json(rows);
 });
@@ -1175,7 +1176,7 @@ app.post('/admin/delete-showcase/:id', (req, res) => {
   res.redirect('/admin');
 });
 
-try { db.exec("ALTER TABLE shoutbox ADD COLUMN role TEXT DEFAULT 'DEV';"); } catch {}
+try { db.exec("ALTER TABLE shoutbox ADD COLUMN role TEXT DEFAULT 'DEV';"); } catch { }
 
 const shoutboxSseClients = new Set<express.Response>();
 const ALLOWED_CHAT_ROLES = new Set(['Unity', 'Unreal', 'Godot', 'C#', 'VFX', 'ART', 'SFX', 'DEV']);
@@ -1205,7 +1206,7 @@ app.get('/api/shoutbox/stream', (req, res) => {
   const items = getLatestShoutboxItems();
   try {
     res.write(`data: ${JSON.stringify({ type: 'init', onlineCount: shoutboxSseClients.size, items })}\n\n`);
-  } catch {}
+  } catch { }
 
   broadcastShoutboxEvent({ type: 'presence', onlineCount: shoutboxSseClients.size });
 
@@ -1399,7 +1400,7 @@ const pingIndexNow = async () => {
         'https://gamedev-platform-expo-client.vercel.app/?asset=1'
       ]
     });
-  } catch {}
+  } catch { }
 };
 
 app.post('/admin/ping-global-seo', async (_req, res) => {
@@ -1738,7 +1739,7 @@ Share your Unity / Unreal / Godot DevLogs, playable web demos, and free 2D/3D/Au
 export const authenticateToken = (req: any, res: any, next: any) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
-  
+
   if (token == null) return res.status(401).json({ error: 'Token required' });
 
   jwt.verify(token, JWT_SECRET, (err: any, user: any) => {
@@ -1751,7 +1752,7 @@ export const authenticateToken = (req: any, res: any, next: any) => {
 export const optionalAuthenticateToken = (req: any, res: any, next: any) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
-  
+
   if (token) {
     jwt.verify(token, JWT_SECRET, (err: any, user: any) => {
       if (!err) req.user = user;
@@ -1854,7 +1855,7 @@ app.post('/api/login', (req, res) => {
     if (user.password && !user.password.startsWith('scrypt$')) {
       try {
         db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(password), user.id);
-      } catch {}
+      } catch { }
     }
     const safeUser = { id: user.id, username: user.username };
     const token = generateToken(safeUser);
@@ -1874,7 +1875,7 @@ app.post('/api/auth/kakao', async (req, res) => {
     const response = await axios.get('https://kapi.kakao.com/v2/user/me', {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
-    
+
     const { id, kakao_account } = response.data;
     const providerId = id.toString();
     const email = kakao_account?.email || `kakao_${providerId}@devground.local`;
@@ -1906,12 +1907,12 @@ app.post('/api/auth/kakao', async (req, res) => {
 app.post('/api/auth/naver', async (req, res) => {
   const { accessToken } = req.body;
   if (!accessToken) return res.status(400).json({ error: 'Access token is required' });
-  
+
   try {
     const response = await axios.get('https://openapi.naver.com/v1/nid/me', {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
-    
+
     const { id, email } = response.data.response;
     const providerId = id.toString();
     const username = `naver_${providerId}`;
@@ -2086,15 +2087,15 @@ app.get('/api/share/devlog/:id', (req, res) => {
 });
 
 app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
-  const { title, content, tags, image_url, demo_url, poll_question, poll_option_a, poll_option_b, series_title, progress_pct, post_category, steam_app_id } = req.body;
+  const { title, content, tags, image_url, before_image_url, demo_url, poll_question, poll_option_a, poll_option_b, series_title, progress_pct, post_category, steam_app_id, project_is_private } = req.body;
   const userId = req.user.id;
   const normalizedCategory = String(post_category || '개발일지').trim().slice(0, 30) || '개발일지';
   const rawSteam = String(steam_app_id || '').trim();
   const steamMatch = rawSteam.match(/(?:store\.steampowered\.com\/app\/|^)(\d{4,10})/);
   const parsedSteamAppId = steamMatch ? steamMatch[1] : null;
   const stmt = db.prepare(`
-    INSERT INTO devlogs (user_id, title, content, tags, image_url, demo_url, poll_question, poll_option_a, poll_option_b, series_title, progress_pct, post_category, steam_app_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO devlogs (user_id, title, content, tags, image_url, before_image_url, demo_url, poll_question, poll_option_a, poll_option_b, series_title, progress_pct, post_category, steam_app_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const tagsString = JSON.stringify(tags || []);
   const info = stmt.run(
@@ -2103,6 +2104,7 @@ app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
     content || '',
     tagsString,
     image_url || null,
+    before_image_url || null,
     demo_url || null,
     poll_question || null,
     poll_option_a || null,
@@ -2112,6 +2114,19 @@ app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
     normalizedCategory,
     parsedSteamAppId
   );
+
+  const cleanSeries = String(series_title || '').trim();
+  if (cleanSeries && typeof project_is_private === 'boolean') {
+    try {
+      db.prepare(`
+        INSERT INTO project_settings (project_title, owner_username, is_private, access_code, updated_at)
+        VALUES (?, ?, ?, '', CURRENT_TIMESTAMP)
+        ON CONFLICT(project_title) DO UPDATE SET
+          is_private = excluded.is_private,
+          updated_at = CURRENT_TIMESTAMP
+      `).run(cleanSeries, req.user.username, project_is_private ? 1 : 0);
+    } catch { }
+  }
 
   // 작성자가 Discord Webhook을 등록해 둔 경우 비동기 알림 전송
   try {
@@ -2130,9 +2145,9 @@ app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
       if (image_url && /^https?:\/\//i.test(String(image_url))) {
         embed.image = { url: String(image_url) };
       }
-      axios.post(hookUrl, { username: 'DevGround Bot', embeds: [embed] }, { timeout: 4000 }).catch(() => {});
+      axios.post(hookUrl, { username: 'DevGround Bot', embeds: [embed] }, { timeout: 4000 }).catch(() => { });
     }
-  } catch {}
+  } catch { }
 
   // 팔로워들에게 실시간 SSE 알림 푸시
   try {
@@ -2147,13 +2162,14 @@ app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
         info.lastInsertRowid
       );
     }
-  } catch {}
-  
+  } catch { }
+
   res.status(201).json({
     id: info.lastInsertRowid.toString(),
     title: title || 'Untitled',
     content: content || '',
     image_url: image_url || null,
+    before_image_url: before_image_url || null,
     demo_url: demo_url || null,
     poll_question: poll_question || null,
     poll_option_a: poll_option_a || null,
@@ -2293,20 +2309,20 @@ app.get('/api/steam/audit/:appId', async (req, res) => {
 });
 
 // New Endpoints for Upgrades 3, 4, 5
-try { db.exec('ALTER TABLE users ADD COLUMN discord_webhook_url TEXT;'); } catch {}
-try { db.exec("ALTER TABLE devlogs ADD COLUMN post_category TEXT DEFAULT '개발일지';"); } catch {}
-try { db.exec('ALTER TABLE devlogs ADD COLUMN steam_app_id TEXT;'); } catch {}
-try { db.exec('ALTER TABLE devlogs ADD COLUMN wishlist_clicks INTEGER DEFAULT 0;'); } catch {}
-try { db.exec('ALTER TABLE devlogs ADD COLUMN series_title TEXT;'); } catch {}
-try { db.exec('ALTER TABLE devlogs ADD COLUMN progress_pct INTEGER DEFAULT 0;'); } catch {}
-try { db.exec('ALTER TABLE devlogs ADD COLUMN demo_plays INTEGER DEFAULT 0;'); } catch {}
-try { db.exec('ALTER TABLE devlogs ADD COLUMN demo_play_seconds INTEGER DEFAULT 0;'); } catch {}
+try { db.exec('ALTER TABLE users ADD COLUMN discord_webhook_url TEXT;'); } catch { }
+try { db.exec("ALTER TABLE devlogs ADD COLUMN post_category TEXT DEFAULT '개발일지';"); } catch { }
+try { db.exec('ALTER TABLE devlogs ADD COLUMN steam_app_id TEXT;'); } catch { }
+try { db.exec('ALTER TABLE devlogs ADD COLUMN wishlist_clicks INTEGER DEFAULT 0;'); } catch { }
+try { db.exec('ALTER TABLE devlogs ADD COLUMN series_title TEXT;'); } catch { }
+try { db.exec('ALTER TABLE devlogs ADD COLUMN progress_pct INTEGER DEFAULT 0;'); } catch { }
+try { db.exec('ALTER TABLE devlogs ADD COLUMN demo_plays INTEGER DEFAULT 0;'); } catch { }
+try { db.exec('ALTER TABLE devlogs ADD COLUMN demo_play_seconds INTEGER DEFAULT 0;'); } catch { }
 try {
   db.prepare("UPDATE devlogs SET series_title = 'Shadow Dungeon 개발기', progress_pct = 75 WHERE id = 1 AND (series_title IS NULL OR series_title = '')").run();
   db.prepare("UPDATE devlogs SET series_title = 'Cozy Pixel Valley 일지', progress_pct = 60 WHERE id = 3 AND (series_title IS NULL OR series_title = '')").run();
   db.prepare("UPDATE devlogs SET steam_app_id = '2828020', post_category = '마케팅 팁' WHERE title LIKE '[필독 가이드]%' AND (steam_app_id IS NULL OR steam_app_id = '')").run();
   db.prepare("UPDATE devlogs SET steam_app_id = '3797790', post_category = '개발일지' WHERE title LIKE '[DevLog #12]%' AND (steam_app_id IS NULL OR steam_app_id = '')").run();
-} catch {}
+} catch { }
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS playtest_campaigns (
@@ -2363,7 +2379,7 @@ try {
       4
     );
   }
-} catch {}
+} catch { }
 
 app.get('/api/playtests', (_req, res) => {
   const rows = db.prepare(`
@@ -2379,7 +2395,7 @@ app.get('/api/playtests', (_req, res) => {
     try {
       const parsed = JSON.parse(r.reward_keys_json || '[]');
       if (Array.isArray(parsed)) remaining = parsed.length;
-    } catch {}
+    } catch { }
     return {
       id: r.id,
       game_title: r.game_title,
@@ -2404,9 +2420,9 @@ app.post('/api/playtests', authenticateToken, (req: any, res: any) => {
   const keyList = Array.isArray(keys)
     ? keys.map((k: any) => String(k).trim()).filter(Boolean)
     : String(keys || '')
-        .split(/[\n,]+/)
-        .map((k) => k.trim())
-        .filter(Boolean);
+      .split(/[\n,]+/)
+      .map((k) => k.trim())
+      .filter(Boolean);
   const finalKeys = keyList.slice(0, 100);
   const info = db.prepare(
     'INSERT INTO playtest_campaigns (game_title, developer, engine, build_url, thumbnail_url, summary, reward_keys_json, total_keys) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
@@ -2451,7 +2467,7 @@ app.post('/api/playtests/:id/submit', (req, res) => {
       try {
         const parsed = JSON.parse(campaign.reward_keys_json || '[]');
         if (Array.isArray(parsed)) keyPool = parsed.map((k: any) => String(k));
-      } catch {}
+      } catch { }
 
       let grantedKey: string | null = prevClaim?.granted_key || null;
       if (!grantedKey && keyPool.length > 0) {
@@ -2551,7 +2567,7 @@ try {
       ])
     );
   }
-} catch {}
+} catch { }
 
 app.get('/api/presskits', (_req, res) => {
   const rows = db.prepare('SELECT * FROM presskits ORDER BY id DESC LIMIT 20').all() as any[];
@@ -2575,7 +2591,7 @@ app.get('/api/presskits/:slug', (req, res) => {
   try {
     const parsed = JSON.parse(row.screenshots_json || '[]');
     if (Array.isArray(parsed)) screenshots = parsed.map((s: any) => safeExternalHref(s)).filter(Boolean);
-  } catch {}
+  } catch { }
 
   if (req.query.format === 'html') {
     const headerImg = safeExternalHref(row.header_image);
@@ -2748,7 +2764,7 @@ try {
     insJam.run('1-Bit Dungeon · 단 하나의 버튼만 쓰는 중력 반전 던전', 'Dash & Parry', 'ShaderWizard', 'Unity WebGL', 'https://itch.io/games/tag-roguelike', '48시간 만에 제작한 보스 러시 저스트 패링 프로토타입', 9, 43.2, 45.0, 41.4, 43.2, 9);
     insJam.run('1-Bit Dungeon · 단 하나의 버튼만 쓰는 중력 반전 던전', 'Gravity Flip Vending', 'NeonSlime', 'Unity 6', 'https://itch.io', '중력이 거꾸로 흐르는 던전 자판기 디펜스', 7, 32.9, 32.2, 33.6, 31.5, 7);
   }
-} catch {}
+} catch { }
 
 const formatJamEntry = (row: any, votedIds: Set<string>) => {
   const cnt = Math.max(1, Number(row.rating_count || 1));
@@ -2876,7 +2892,7 @@ try {
     insQa.run(1, 'ShaderWizard', 5, '쫄깃하고 적당함', 5, '패링 타이밍과 화면 흔들림(Juice) 손맛이 아주 훌륭합니다! 보스 2페이즈 전조만 조금 더 길면 완벽할 듯!');
     insQa.run(1, 'GodotCrafter', 5, '조금 매운맛', 4, '도트 타격 이펙트가 시원시원해요. 웹 데모인데도 60프레임 끊김 없이 돌아가네요.');
   }
-} catch {}
+} catch { }
 
 app.get('/api/showcases/:id/qa', (req, res) => {
   const rows = db.prepare('SELECT * FROM showcase_qa_reviews WHERE showcase_id = ? ORDER BY id DESC LIMIT 30').all(req.params.id);
@@ -3142,7 +3158,7 @@ app.get('/api/assets/:id', optionalAuthenticateToken, (req: any, res: any) => {
   res.json(asset);
 });
 
-try { db.exec("ALTER TABLE assets ADD COLUMN license TEXT DEFAULT 'CC0';"); } catch {}
+try { db.exec("ALTER TABLE assets ADD COLUMN license TEXT DEFAULT 'CC0';"); } catch { }
 
 app.post('/api/assets', authenticateToken, (req: any, res: any) => {
   const { title, description, category, file_url, image_url, tags, code_snippet, license } = req.body;
@@ -3168,7 +3184,7 @@ app.post('/api/assets', authenticateToken, (req: any, res: any) => {
         info.lastInsertRowid
       );
     }
-  } catch {}
+  } catch { }
 
   res.status(201).json({
     id: info.lastInsertRowid.toString(),
@@ -3309,7 +3325,7 @@ app.get('/api/notifications/stream', (req: any, res: any) => {
 
     try {
       res.write(`data: ${JSON.stringify({ type: 'init', unread, items })}\n\n`);
-    } catch {}
+    } catch { }
 
     const heartbeat = setInterval(() => {
       try {
@@ -3465,11 +3481,11 @@ try {
       '유니티 2D 패링 보스러시 잼 빌드 같이 깎으실 분 바로 슬롯 합류해 주세요!'
     );
   }
-} catch {}
+} catch { }
 
 const formatSquad = (row: any) => {
   let slots: Array<{ role: string; filledBy: string | null }> = [];
-  try { slots = JSON.parse(row.slots_json || '[]'); } catch {}
+  try { slots = JSON.parse(row.slots_json || '[]'); } catch { }
   return {
     id: String(row.id),
     title: row.title,
@@ -3518,7 +3534,7 @@ app.post('/api/jams/squads/:id/join', (req, res) => {
   const { role, applicant } = req.body || {};
   const cleanApplicant = String(applicant || 'Creator').trim().slice(0, 40) || 'Creator';
   let slots: Array<{ role: string; filledBy: string | null }> = [];
-  try { slots = JSON.parse(row.slots_json || '[]'); } catch {}
+  try { slots = JSON.parse(row.slots_json || '[]'); } catch { }
 
   const target = slots.find((s) => s.role === role);
   if (!target) return res.status(400).json({ error: 'Role slot not found' });
@@ -3539,7 +3555,7 @@ app.post('/api/jams/squads/:id/join', (req, res) => {
         1
       );
     }
-  } catch {}
+  } catch { }
 
   const updated = db.prepare('SELECT * FROM jam_squads WHERE id = ?').get(squadId);
   res.json({ ok: true, squad: formatSquad(updated) });
@@ -3568,7 +3584,7 @@ app.post('/api/follows/:username', authenticateToken, (req: any, res: any) => {
       if (targetUser) {
         createNotification(targetUser.id, req.user.id, 'follow', `⭐ @${req.user.username}님이 회원님을 팔로우하기 시작했습니다!`, 'devlog', 1);
       }
-    } catch {}
+    } catch { }
   }
 
   const list = (db.prepare('SELECT following_username FROM user_follows WHERE follower_id = ? ORDER BY id DESC').all(req.user.id) as any[]).map((r) => r.following_username);
@@ -3625,7 +3641,7 @@ try {
       }
     }
   }
-} catch {}
+} catch { }
 
 try {
   const promoCnt = (db.prepare('SELECT COUNT(*) as c FROM promo_listings').get() as any).c;
@@ -3667,10 +3683,72 @@ try {
       JSON.stringify([{ applicant: 'IndieGamerTV', channelUrl: 'https://chzzk.naver.com/', note: '주말 방송에서 보스러시 리뷰 예정입니다!', created_at: '2026-12-09' }])
     );
   }
-} catch {}
+} catch { }
 
-// Wave 8 Feature 1: Project Hub (Auto-grouped by series_title)
-app.get('/api/projects', (_req, res) => {
+// Wave 9: Project Privacy Settings, Public Roadmap & Fan Upvote, Weekly Trending Awards
+db.exec(`
+  CREATE TABLE IF NOT EXISTS project_settings (
+    project_title TEXT PRIMARY KEY,
+    owner_username TEXT NOT NULL,
+    is_private INTEGER DEFAULT 0,
+    access_code TEXT DEFAULT '',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS project_roadmap (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_title TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    status TEXT DEFAULT 'planned',
+    votes INTEGER DEFAULT 0,
+    voters_json TEXT DEFAULT '[]',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+try {
+  const rmCnt = (db.prepare('SELECT COUNT(*) as c FROM project_roadmap').get() as any).c;
+  if (rmCnt === 0) {
+    const firstProj = db.prepare("SELECT TRIM(series_title) as st FROM devlogs WHERE TRIM(COALESCE(series_title, '')) != '' ORDER BY id DESC LIMIT 1").get() as any;
+    const sampleTitle = firstProj?.st || 'Cozy Pixel Valley';
+    const insRm = db.prepare('INSERT INTO project_roadmap (project_title, title, description, status, votes, voters_json) VALUES (?, ?, ?, ?, ?, ?)');
+    insRm.run(sampleTitle, '보스 2페이즈 패턴 & 패링 히트스톱 보강', '플레이테스트 피드백을 반영해 전조 이펙트와 0.06초 히트스톱 튜닝 진행', 'shipped', 18, JSON.stringify(['PixelKnight', 'ShaderWizard']));
+    insRm.run(sampleTitle, '스팀 덱 16:10 UI 스케일링 및 컨트롤러 진동 지원', 'Steam Deck 1280x800 화면에서 HUD 겹침 제거 및 듀얼센스 햅틱 연동', 'in_progress', 24, JSON.stringify(['GodotCrafter', 'IndieSoundLab']));
+    insRm.run(sampleTitle, '무한 보스 러시 아레나 모드 & 글로벌 리더보드', '클리어 후 엔드게임 콘텐츠로 타임어택 리더보드 추가 예정', 'planned', 31, JSON.stringify(['PixelKnight']));
+  }
+} catch { }
+
+const getProjectPrivacy = (projectTitle: string, fallbackOwner: string) => {
+  const row: any = db.prepare('SELECT * FROM project_settings WHERE project_title = ?').get(projectTitle);
+  return {
+    is_private: Boolean(row?.is_private),
+    access_code: String(row?.access_code || ''),
+    owner_username: String(row?.owner_username || fallbackOwner || ''),
+  };
+};
+
+const getRoadmapForProject = (projectTitle: string) => {
+  const rows = db.prepare('SELECT * FROM project_roadmap WHERE project_title = ? ORDER BY votes DESC, id DESC').all(projectTitle) as any[];
+  return rows.map((r) => {
+    let voters: string[] = [];
+    try { voters = JSON.parse(r.voters_json || '[]'); } catch { }
+    return {
+      id: String(r.id),
+      project_title: r.project_title,
+      title: r.title,
+      description: r.description || '',
+      status: r.status || 'planned',
+      votes: Number(r.votes || 0),
+      voters,
+      created_at: r.created_at,
+    };
+  });
+};
+
+// Wave 8 Feature 1 + Wave 9 Privacy: Project Hub (Auto-grouped by series_title)
+app.get('/api/projects', optionalAuthenticateToken, (req: any, res: any) => {
+  const viewer = String(req.user?.username || '').trim();
   const rows = db.prepare(`
     SELECT d.*, u.username as author, u.engine as author_engine
     FROM devlogs d
@@ -3684,7 +3762,7 @@ app.get('/api/projects', (_req, res) => {
     const title = String(row.series_title).trim();
     if (!title) continue;
     let parsedTags: string[] = [];
-    try { parsedTags = JSON.parse(row.tags || '[]'); } catch {}
+    try { parsedTags = JSON.parse(row.tags || '[]'); } catch { }
     const existing = map.get(title);
     if (!existing) {
       map.set(title, {
@@ -3713,14 +3791,23 @@ app.get('/api/projects', (_req, res) => {
     }
   }
 
-  const projects = Array.from(map.values()).map((proj) => {
-    const gb = db.prepare('SELECT COUNT(*) as c FROM project_guestbook WHERE project_title = ?').get(proj.title) as any;
-    return { ...proj, guestbook_count: Number(gb?.c || 0) };
-  });
+  const projects = Array.from(map.values())
+    .map((proj) => {
+      const privacy = getProjectPrivacy(proj.title, proj.author);
+      const isOwner = Boolean(viewer && (viewer === proj.author || viewer === privacy.owner_username));
+      const gb = db.prepare('SELECT COUNT(*) as c FROM project_guestbook WHERE project_title = ?').get(proj.title) as any;
+      return {
+        ...proj,
+        guestbook_count: Number(gb?.c || 0),
+        is_private: privacy.is_private,
+        is_owner: isOwner,
+      };
+    })
+    .filter((proj) => !proj.is_private || proj.is_owner);
   res.json(projects);
 });
 
-app.get('/api/projects/:title', (req, res) => {
+app.get('/api/projects/:title', optionalAuthenticateToken, (req: any, res: any) => {
   const title = decodeURIComponent(String(req.params.title || '')).trim();
   if (!title) return res.status(400).json({ error: 'Project title required' });
 
@@ -3737,9 +3824,24 @@ app.get('/api/projects/:title', (req, res) => {
 
   const formattedLogs = devlogs.map((d) => {
     let tags: string[] = [];
-    try { tags = JSON.parse(d.tags || '[]'); } catch {}
+    try { tags = JSON.parse(d.tags || '[]'); } catch { }
     return { ...d, id: String(d.id), tags };
   });
+
+  const first = formattedLogs[0];
+  const privacy = getProjectPrivacy(title, first.author);
+  const viewer = String(req.user?.username || '').trim();
+  const isOwner = Boolean(viewer && (viewer === first.author || viewer === privacy.owner_username));
+  const suppliedCode = String(req.query?.code || '').trim();
+  const codeGranted = Boolean(privacy.access_code && suppliedCode && suppliedCode === privacy.access_code);
+
+  if (privacy.is_private && !isOwner && !codeGranted) {
+    return res.status(403).json({
+      error: '비공개 프로젝트입니다. 제작자 계정으로 로그인하거나 초대 코드를 입력해 주세요.',
+      is_private: true,
+      requires_code: Boolean(privacy.access_code),
+    });
+  }
 
   const ids = devlogs.map((d) => Number(d.id));
   const placeholders = ids.map(() => '?').join(',');
@@ -3751,7 +3853,8 @@ app.get('/api/projects/:title', (req, res) => {
     'SELECT * FROM project_guestbook WHERE project_title = ? ORDER BY id DESC LIMIT 40'
   ).all(title).map((g: any) => ({ ...g, id: String(g.id) }));
 
-  const first = formattedLogs[0];
+  const roadmap = getRoadmapForProject(title);
+
   const project = {
     title,
     author: first.author,
@@ -3763,13 +3866,193 @@ app.get('/api/projects/:title', (req, res) => {
     demo_url: formattedLogs.find((d) => d.demo_url)?.demo_url || null,
     tags: Array.from(new Set(formattedLogs.flatMap((d) => d.tags || []))).slice(0, 6),
     updated_at: first.created_at,
+    is_private: privacy.is_private,
+    is_owner: isOwner,
+    access_code: isOwner ? privacy.access_code : undefined,
   };
 
   res.json({
     project,
     devlogs: formattedLogs,
     guestbook,
+    roadmap,
     issue_stats: { total: Number(issueRow?.total || 0), fixed: Number(issueRow?.fixed || 0) },
+  });
+});
+
+app.patch('/api/projects/:title/settings', authenticateToken, (req: any, res: any) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  if (!title) return res.status(400).json({ error: 'Project title required' });
+
+  const ownerRow: any = db.prepare(`
+    SELECT u.username as author
+    FROM devlogs d
+    JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ?
+    ORDER BY d.id DESC LIMIT 1
+  `).get(title);
+  if (!ownerRow) return res.status(404).json({ error: 'Project not found' });
+  if (ownerRow.author !== req.user.username) {
+    return res.status(403).json({ error: '프로젝트 제작자만 공개 설정을 변경할 수 있습니다.' });
+  }
+
+  const isPrivate = req.body?.is_private ? 1 : 0;
+  const accessCode = String(req.body?.access_code || '').trim().slice(0, 24);
+  db.prepare(`
+    INSERT INTO project_settings (project_title, owner_username, is_private, access_code, updated_at)
+    VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(project_title) DO UPDATE SET
+      owner_username = excluded.owner_username,
+      is_private = excluded.is_private,
+      access_code = excluded.access_code,
+      updated_at = CURRENT_TIMESTAMP
+  `).run(title, req.user.username, isPrivate, accessCode);
+
+  res.json({ ok: true, is_private: Boolean(isPrivate), access_code: accessCode });
+});
+
+app.post('/api/projects/:title/roadmap', authenticateToken, (req: any, res: any) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  const itemTitle = String(req.body?.title || '').trim().slice(0, 120);
+  const description = String(req.body?.description || '').trim().slice(0, 300);
+  const status = ['planned', 'in_progress', 'shipped'].includes(String(req.body?.status || ''))
+    ? String(req.body.status)
+    : 'planned';
+  if (!title || !itemTitle) return res.status(400).json({ error: '로드맵 항목 제목을 입력해 주세요.' });
+
+  const ownerRow: any = db.prepare(`
+    SELECT u.username as author
+    FROM devlogs d JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ? ORDER BY d.id DESC LIMIT 1
+  `).get(title);
+  if (!ownerRow || ownerRow.author !== req.user.username) {
+    return res.status(403).json({ error: '프로젝트 제작자만 로드맵 항목을 추가할 수 있습니다.' });
+  }
+
+  db.prepare(
+    'INSERT INTO project_roadmap (project_title, title, description, status, votes, voters_json) VALUES (?, ?, ?, ?, 1, ?)'
+  ).run(title, itemTitle, description, status, JSON.stringify([req.user.username]));
+
+  res.status(201).json(getRoadmapForProject(title));
+});
+
+app.patch('/api/projects/:title/roadmap/:itemId', authenticateToken, (req: any, res: any) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  const itemId = Number(req.params.itemId);
+  const status = String(req.body?.status || '').trim();
+  if (!['planned', 'in_progress', 'shipped'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+  const ownerRow: any = db.prepare(`
+    SELECT u.username as author
+    FROM devlogs d JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ? ORDER BY d.id DESC LIMIT 1
+  `).get(title);
+  if (!ownerRow || ownerRow.author !== req.user.username) {
+    return res.status(403).json({ error: '프로젝트 제작자만 로드맵 상태를 변경할 수 있습니다.' });
+  }
+
+  db.prepare('UPDATE project_roadmap SET status = ? WHERE id = ? AND project_title = ?').run(status, itemId, title);
+  res.json(getRoadmapForProject(title));
+});
+
+app.post('/api/projects/:title/roadmap/:itemId/upvote', (req: any, res: any) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  const itemId = Number(req.params.itemId);
+  const voterKey = String(req.body?.voterKey || 'anon').trim().slice(0, 60) || 'anon';
+
+  const row: any = db.prepare('SELECT * FROM project_roadmap WHERE id = ? AND project_title = ?').get(itemId, title);
+  if (!row) return res.status(404).json({ error: 'Roadmap item not found' });
+
+  let voters: string[] = [];
+  try { voters = JSON.parse(row.voters_json || '[]'); } catch { }
+  if (voters.includes(voterKey)) {
+    voters = voters.filter((v) => v !== voterKey);
+  } else {
+    voters.push(voterKey);
+  }
+  const nextVotes = voters.length;
+  db.prepare('UPDATE project_roadmap SET voters_json = ?, votes = ? WHERE id = ?').run(JSON.stringify(voters), nextVotes, itemId);
+  res.json(getRoadmapForProject(title));
+});
+
+// Wave 9 Feature 5: Weekly Trending Leaderboard & Top 3 Badges
+app.get('/api/trending/weekly', (_req, res) => {
+  const privateTitles = new Set(
+    (db.prepare('SELECT project_title FROM project_settings WHERE is_private = 1').all() as any[]).map((r) => String(r.project_title))
+  );
+
+  const devlogRows = db.prepare(`
+    SELECT d.id, d.title, d.image_url, d.likes, d.views, d.demo_plays, d.series_title, d.post_category, d.created_at,
+      u.username as author,
+      (SELECT COUNT(*) FROM comments c WHERE c.devlog_id = d.id) as comment_count
+    FROM devlogs d
+    JOIN users u ON d.user_id = u.id
+    ORDER BY d.id DESC LIMIT 60
+  `).all() as any[];
+
+  const scoredDevLogs = devlogRows
+    .filter((d) => !d.series_title || !privateTitles.has(String(d.series_title).trim()))
+    .map((d) => {
+      const score = Math.round(
+        Number(d.likes || 0) * 3 +
+        Number(d.comment_count || 0) * 4 +
+        Number(d.demo_plays || 0) * 2 +
+        Number(d.views || 0) * 0.1
+      );
+      return { ...d, id: String(d.id), score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+
+  const weeklyRankMap: Record<string, number> = {};
+  scoredDevLogs.slice(0, 3).forEach((d, idx) => {
+    weeklyRankMap[String(d.id)] = idx + 1;
+  });
+
+  const assetRows = db.prepare(`
+    SELECT a.id, a.title, a.category, a.license, a.likes, a.downloads, a.image_url, u.username as author
+    FROM assets a
+    JOIN users u ON a.user_id = u.id
+    ORDER BY a.id DESC LIMIT 60
+  `).all() as any[];
+
+  const topAssets = assetRows
+    .map((a) => ({
+      ...a,
+      id: String(a.id),
+      score: Number(a.likes || 0) * 3 + Number(a.downloads || 0) * 2,
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+
+  const qaRows = db.prepare('SELECT reporter, status FROM qa_issues').all() as any[];
+  const hunterMap = new Map<string, { reporter: string; fixed: number; active: number; total: number; score: number }>();
+  for (const r of qaRows) {
+    const rep = String(r.reporter || '').trim();
+    if (!rep) continue;
+    const cur = hunterMap.get(rep) || { reporter: rep, fixed: 0, active: 0, total: 0, score: 0 };
+    cur.total += 1;
+    if (r.status === 'fixed') {
+      cur.fixed += 1;
+      cur.score += 5;
+    } else if (r.status === 'in_progress') {
+      cur.active += 1;
+      cur.score += 3;
+    } else {
+      cur.score += 1;
+    }
+    hunterMap.set(rep, cur);
+  }
+  const topQaHunters = Array.from(hunterMap.values())
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+
+  res.json({
+    topDevLogs: scoredDevLogs,
+    topAssets,
+    topQaHunters,
+    weeklyRankMap,
   });
 });
 
@@ -3785,7 +4068,7 @@ app.post('/api/projects/:title/guestbook', (req, res) => {
     if (ownerRow?.user_id) {
       createNotification(ownerRow.user_id, 0, 'project_guestbook', `🎮 [${title}] 프로젝트 방명록에 @${author}님이 응원을 남겼습니다!`, 'devlog', Number(ownerRow.id));
     }
-  } catch {}
+  } catch { }
 
   const guestbook = db.prepare('SELECT * FROM project_guestbook WHERE project_title = ? ORDER BY id DESC LIMIT 40').all(title)
     .map((g: any) => ({ ...g, id: String(g.id) }));
@@ -3817,12 +4100,12 @@ app.get('/api/github/commits', async (req, res) => {
     });
     const commits = Array.isArray(ghRes.data)
       ? ghRes.data.map((c: any) => ({
-          sha: String(c.sha || '').slice(0, 7),
-          message: String(c.commit?.message || '').split('\n')[0].trim(),
-          author: String(c.commit?.author?.name || c.author?.login || 'dev'),
-          date: String(c.commit?.author?.date || ''),
-          url: String(c.html_url || ''),
-        }))
+        sha: String(c.sha || '').slice(0, 7),
+        message: String(c.commit?.message || '').split('\n')[0].trim(),
+        author: String(c.commit?.author?.name || c.author?.login || 'dev'),
+        date: String(c.commit?.author?.date || ''),
+        url: String(c.html_url || ''),
+      }))
       : [];
     res.json({ repo: normalized, commits });
   } catch (err: any) {
@@ -3937,7 +4220,7 @@ app.post('/api/devlogs/:id/issues', (req, res) => {
       'devlog',
       devlogId
     );
-  } catch {}
+  } catch { }
 
   const payload = getDevlogIssuesPayload(devlogId);
   const created = payload.issues.find((x: any) => Number(x.id) === Number(info.lastInsertRowid)) || payload.issues[0];
@@ -3969,7 +4252,7 @@ app.patch('/api/devlogs/:id/issues/:issueId', (req, res) => {
           devlogId
         );
       }
-    } catch {}
+    } catch { }
   }
 
   const payload = getDevlogIssuesPayload(devlogId);
@@ -3980,7 +4263,7 @@ app.patch('/api/devlogs/:id/issues/:issueId', (req, res) => {
 // Wave 8 Feature 4: Steam Bundle / Cross-Promo & Creator Key Drop Board
 const formatPromo = (row: any) => {
   let requests: Array<{ applicant: string; channelUrl?: string; note?: string; created_at?: string }> = [];
-  try { requests = JSON.parse(row.requests_json || '[]'); } catch {}
+  try { requests = JSON.parse(row.requests_json || '[]'); } catch { }
   return {
     id: String(row.id),
     type: row.type,
@@ -4035,7 +4318,7 @@ app.post('/api/promos/:id/apply', (req, res) => {
   const note = String(req.body?.note || '').trim().slice(0, 240);
 
   let requests: any[] = [];
-  try { requests = JSON.parse(row.requests_json || '[]'); } catch {}
+  try { requests = JSON.parse(row.requests_json || '[]'); } catch { }
 
   let nextKeysClaimed = Number(row.keys_claimed || 0);
   if (row.type === 'keydrop') {
@@ -4070,7 +4353,7 @@ app.post('/api/promos/:id/apply', (req, res) => {
         1
       );
     }
-  } catch {}
+  } catch { }
 
   const updated = db.prepare('SELECT * FROM promo_listings WHERE id = ?').get(promoId);
   res.json({ ok: true, promo: formatPromo(updated) });
@@ -4139,7 +4422,7 @@ app.post('/api/assets/pack', (req, res) => {
         try {
           const buf = fs.readFileSync(absPath);
           entries.push({ name: `files/${safeFile}`, data: buf });
-        } catch {}
+        } catch { }
       }
     }
   });
@@ -4265,7 +4548,7 @@ app.get('/api/users/:username', (req, res) => {
     addActivityRows(db.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as cnt FROM assets WHERE user_id = ? GROUP BY day").all(user.id) as any[]);
     addActivityRows(db.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as cnt FROM comments WHERE user_id = ? GROUP BY day").all(user.id) as any[]);
     addActivityRows(db.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as cnt FROM jam_entries WHERE author = ? GROUP BY day").all(user.username) as any[]);
-  } catch {}
+  } catch { }
 
   const activity_days: Array<{ date: string; count: number }> = [];
   const today = new Date();
@@ -4370,7 +4653,7 @@ app.get('/api/auth/kakao/callback', async (req: any, res: any) => {
     const userResponse = await axios.get('https://kapi.kakao.com/v2/user/me', {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
-    
+
     const { id, properties, kakao_account } = userResponse.data;
     const providerId = id.toString();
     const displayName = properties?.nickname || kakao_account?.profile?.nickname || `kakao_${providerId.slice(0, 6)}`;
@@ -4527,8 +4810,8 @@ process.on('unhandledRejection', (reason) => {
 const gracefulShutdown = async (signal: string) => {
   console.log(`[DevGround] Received ${signal}, shutting down cleanly...`);
   server.close(async () => {
-    try { db.close(); } catch {}
-    try { await prisma.$disconnect(); } catch {}
+    try { db.close(); } catch { }
+    try { await prisma.$disconnect(); } catch { }
     process.exit(0);
   });
   setTimeout(() => process.exit(1), 5000).unref();
