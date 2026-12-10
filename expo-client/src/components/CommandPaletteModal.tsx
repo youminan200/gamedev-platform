@@ -14,6 +14,8 @@ interface Props {
   onOpenCrossPromo: () => void;
   onOpenWeeklyAwards: () => void;
   onOpenSfxForge: () => void;
+  onOpenShaderLab?: () => void;
+  onOpenTeamBoardV2?: () => void;
   onOpenSteamGrowth: () => void;
   onToggleTheme: () => void;
 }
@@ -37,6 +39,8 @@ export const CommandPaletteModal: React.FC<Props> = ({
   onOpenCrossPromo,
   onOpenWeeklyAwards,
   onOpenSfxForge,
+  onOpenShaderLab,
+  onOpenTeamBoardV2,
   onOpenSteamGrowth,
   onToggleTheme,
 }) => {
@@ -58,6 +62,8 @@ export const CommandPaletteModal: React.FC<Props> = ({
     { id: 'act-proj', kind: 'ACTION', title: '🎮 프로젝트 허브 (게임별 미니 홈페이지 / 로드맵)', subtitle: 'ProjectHubModal 열기', onSelect: () => onOpenProject(null) },
     { id: 'act-weekly', kind: 'ACTION', title: '🏆 주간 급상승 랭킹 (TOP 개발일지·에셋·QA 헌터)', subtitle: 'WeeklyAwardsModal 열기', onSelect: onOpenWeeklyAwards },
     { id: 'act-sfx', kind: 'ACTION', title: '🎹 8비트 레트로 효과음(SFX) 합성기', subtitle: '.WAV 다운로드 및 Asset Forge 등록', onSelect: onOpenSfxForge },
+    { id: 'act-shader', kind: 'ACTION', title: '✨ 2D 셰이더 · 타격감(Juice) 라이브 실험실', subtitle: 'Unity HLSL / Godot .gdshader 코드 생성 & 공유', onSelect: () => onOpenShaderLab?.() },
+    { id: 'act-teamv2', kind: 'ACTION', title: '🤝 팀원 모집 2.0 (수익배분·포트폴리오 자동 첨부)', subtitle: 'TeamBoardV2Modal 열기', onSelect: () => onOpenTeamBoardV2?.() },
     { id: 'act-promo', kind: 'ACTION', title: '📣 스팀 품앗이 · 번들 합작 · 스트리머 키 배포 보드', subtitle: 'CrossPromoModal 열기', onSelect: onOpenCrossPromo },
     { id: 'act-asset', kind: 'ACTION', title: '🧊 Asset Forge (무료 에셋 · 잼 스타터 팩 ZIP)', subtitle: '에셋 허브 탭으로 이동', onSelect: () => onOpenAssetHub?.() },
     { id: 'act-steam', kind: 'ACTION', title: '📈 스팀 상점 진단 스튜디오', subtitle: 'SteamGrowthStudio 열기', onSelect: onOpenSteamGrowth },

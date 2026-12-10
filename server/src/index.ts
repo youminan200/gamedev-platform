@@ -3854,6 +3854,9 @@ app.get('/api/projects/:title', optionalAuthenticateToken, (req: any, res: any) 
   ).all(title).map((g: any) => ({ ...g, id: String(g.id) }));
 
   const roadmap = getRoadmapForProject(title);
+  const releases = db.prepare(
+    'SELECT * FROM project_releases WHERE project_title = ? ORDER BY id DESC LIMIT 30'
+  ).all(title).map((r: any) => ({ ...r, id: String(r.id) }));
 
   const project = {
     title,
@@ -3876,6 +3879,7 @@ app.get('/api/projects/:title', optionalAuthenticateToken, (req: any, res: any) 
     devlogs: formattedLogs,
     guestbook,
     roadmap,
+    releases,
     issue_stats: { total: Number(issueRow?.total || 0), fixed: Number(issueRow?.fixed || 0) },
   });
 });
@@ -4054,6 +4058,418 @@ app.get('/api/trending/weekly', (_req, res) => {
     topQaHunters,
     weeklyRankMap,
   });
+});
+
+// ── Wave 10: Project Releases, Creator Analytics, Team Board 2.0, Storage Health & Admin DB Snapshot Backup ──
+db.exec(`
+  CREATE TABLE IF NOT EXISTS project_releases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_title TEXT NOT NULL,
+    version TEXT NOT NULL,
+    channel TEXT DEFAULT 'alpha',
+    changelog TEXT NOT NULL,
+    build_url TEXT,
+    author TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS team_board_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_title TEXT NOT NULL,
+    author TEXT NOT NULL,
+    engine TEXT DEFAULT 'Unity 6',
+    role_needed TEXT NOT NULL,
+    compensation TEXT DEFAULT '수익배분(Rev-Share)',
+    summary TEXT NOT NULL,
+    contact_url TEXT,
+    status TEXT DEFAULT 'OPEN',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS team_board_apps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL,
+    applicant TEXT NOT NULL,
+    role TEXT NOT NULL,
+    message TEXT NOT NULL,
+    portfolio_summary_json TEXT DEFAULT '{}',
+    status TEXT DEFAULT 'PENDING',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+try {
+  const relCnt = (db.prepare('SELECT COUNT(*) as c FROM project_releases').get() as any).c;
+  if (relCnt === 0) {
+    const firstProj = db.prepare("SELECT TRIM(series_title) as st, u.username as author FROM devlogs d JOIN users u ON d.user_id = u.id WHERE TRIM(COALESCE(series_title, '')) != '' ORDER BY d.id DESC LIMIT 1").get() as any;
+    const pTitle = firstProj?.st || 'Cozy Pixel Valley';
+    const pAuthor = firstProj?.author || 'PixelKnight';
+    const insRel = db.prepare('INSERT INTO project_releases (project_title, version, channel, changelog, build_url, author) VALUES (?, ?, ?, ?, ?, ?)');
+    insRel.run(pTitle, 'v0.1.0-alpha', 'alpha', '• 기본 8방향 이동 및 대시 i-frame 프로토타입 구현\n• 타일맵 충돌 판정 최적화 (60FPS 방어)', 'https://itch.io', pAuthor);
+    insRel.run(pTitle, 'v0.2.0-demo', 'demo', '• 보스 1종 패턴 및 히트스톱 0.06초 연출 추가\n• 웹(WebGL) 플레이테스트 데모 및 스팀 덱 16:10 대응 완료', 'https://itch.io', pAuthor);
+  }
+} catch {}
+
+try {
+  const tbCnt = (db.prepare('SELECT COUNT(*) as c FROM team_board_posts').get() as any).c;
+  if (tbCnt === 0) {
+    const insTb = db.prepare(
+      'INSERT INTO team_board_posts (project_title, author, engine, role_needed, compensation, summary, contact_url, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insTb.run(
+      'Neon Abyssal Dungeon (스팀 출시 목표)',
+      'PixelKnight',
+      'Unity 6',
+      '2D 도트/애니메이션',
+      '수익배분(Rev-Share)',
+      '프로토타입 70% 완성! 보스 3종 픽셀 스프라이트 및 타격 이펙트를 함께 깎아주실 도트 아티스트분을 찾습니다. (스팀 수익 투명 배분)',
+      'https://discord.com',
+      'OPEN'
+    );
+    insTb.run(
+      'Gravity Flip 48H 프로토타입',
+      'GodotCrafter',
+      'Godot 4',
+      '사운드/BGM',
+      '48H 게임잼',
+      '중력 반전 퍼즐 플랫폼에 어울리는 신스웨이브 8비트 루프 2곡 + 효과음 10종 협업하실 사운드 디자이너 구인합니다.',
+      'https://itch.io',
+      'OPEN'
+    );
+    insTb.run(
+      'Chrono Parry EX',
+      'ShaderWizard',
+      'Unreal 5',
+      '프로그래머',
+      '유급/외주',
+      '언리얼 5.4 GAS 기반 보스 패턴 및 네트워크 동기화 최적화 단기 외주/계약 합류하실 C++ 개발자 모십니다.',
+      'https://github.com',
+      'OPEN'
+    );
+  }
+} catch {}
+
+app.post('/api/projects/:title/releases', authenticateToken, (req: any, res: any) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  const version = String(req.body?.version || '').trim().slice(0, 32);
+  const channel = ['alpha', 'beta', 'demo', 'release'].includes(String(req.body?.channel || ''))
+    ? String(req.body.channel)
+    : 'alpha';
+  const changelog = String(req.body?.changelog || '').trim().slice(0, 1200);
+  const buildUrl = safeExternalHref(req.body?.build_url) || '';
+
+  if (!title || !version || !changelog) {
+    return res.status(400).json({ error: '버전(예: v0.3.0)과 변경 내역을 입력해 주세요.' });
+  }
+
+  const ownerRow: any = db.prepare(`
+    SELECT u.username as author
+    FROM devlogs d JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ? ORDER BY d.id DESC LIMIT 1
+  `).get(title);
+  if (!ownerRow || ownerRow.author !== req.user.username) {
+    return res.status(403).json({ error: '프로젝트 제작자만 새 릴리즈를 배포할 수 있습니다.' });
+  }
+
+  db.prepare(
+    'INSERT INTO project_releases (project_title, version, channel, changelog, build_url, author) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(title, version, channel, changelog, buildUrl || null, req.user.username);
+
+  const privacy = getProjectPrivacy(title, req.user.username);
+  if (!privacy.is_private) {
+    try {
+      const followers = db.prepare('SELECT follower_id FROM user_follows WHERE following_username = ?').all(req.user.username) as Array<{ follower_id: number }>;
+      for (const f of followers) {
+        createNotification(
+          f.follower_id,
+          req.user.id,
+          'project_release',
+          `🚀 [${title}] 새 빌드 ${version} (${channel.toUpperCase()})가 릴리즈되었습니다!`,
+          'devlog',
+          1
+        );
+      }
+    } catch {}
+  }
+
+  const releases = db.prepare('SELECT * FROM project_releases WHERE project_title = ? ORDER BY id DESC LIMIT 30').all(title)
+    .map((r: any) => ({ ...r, id: String(r.id) }));
+  res.status(201).json(releases);
+});
+
+app.get('/api/projects/:title/analytics', authenticateToken, (req: any, res: any) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  if (!title) return res.status(400).json({ error: 'Project title required' });
+
+  const logs = db.prepare(`
+    SELECT d.id, d.title, d.likes, d.views, d.wishlist_clicks, d.demo_plays, d.demo_play_seconds, d.created_at,
+      u.username as author,
+      (SELECT COUNT(*) FROM comments c WHERE c.devlog_id = d.id) as comment_count
+    FROM devlogs d
+    JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ?
+    ORDER BY d.id DESC
+  `).all(title) as any[];
+
+  if (logs.length === 0) return res.status(404).json({ error: 'Project not found' });
+  const ownerUsername = logs[0].author;
+  if (ownerUsername !== req.user.username) {
+    return res.status(403).json({ error: '제작자 본인만 프로젝트 통계 대시보드를 열람할 수 있습니다.' });
+  }
+
+  const ids = logs.map((d) => Number(d.id));
+  const placeholders = ids.map(() => '?').join(',');
+  const qaRow = db.prepare(
+    `SELECT COUNT(*) as total, SUM(CASE WHEN status = 'fixed' THEN 1 ELSE 0 END) as fixed FROM qa_issues WHERE devlog_id IN (${placeholders})`
+  ).get(...ids) as any;
+
+  const totalViews = logs.reduce((s, d) => s + Number(d.views || 0), 0);
+  const totalLikes = logs.reduce((s, d) => s + Number(d.likes || 0), 0);
+  const totalComments = logs.reduce((s, d) => s + Number(d.comment_count || 0), 0);
+  const totalWishlistClicks = logs.reduce((s, d) => s + Number(d.wishlist_clicks || 0), 0);
+  const totalDemoPlays = logs.reduce((s, d) => s + Number(d.demo_plays || 0), 0);
+  const totalDemoSec = logs.reduce((s, d) => s + Number(d.demo_play_seconds || 0), 0);
+  const qaTotal = Number(qaRow?.total || 0);
+  const qaFixed = Number(qaRow?.fixed || 0);
+  const followerRow = db.prepare('SELECT COUNT(*) as c FROM user_follows WHERE following_username = ?').get(ownerUsername) as any;
+  const topRoadmapItems = db.prepare('SELECT id, title, status, votes FROM project_roadmap WHERE project_title = ? ORDER BY votes DESC LIMIT 3').all(title)
+    .map((r: any) => ({ ...r, id: String(r.id) }));
+
+  res.json({
+    totalViews,
+    totalLikes,
+    totalComments,
+    totalWishlistClicks,
+    wishlistCtrPct: totalViews > 0 ? Number(((totalWishlistClicks / totalViews) * 100).toFixed(1)) : 0,
+    totalDemoPlays,
+    avgDemoPlaySec: totalDemoPlays > 0 ? Math.round(totalDemoSec / totalDemoPlays) : 0,
+    qaTotal,
+    qaFixed,
+    qaResolveRatePct: qaTotal > 0 ? Math.round((qaFixed / qaTotal) * 100) : 100,
+    followerCount: Number(followerRow?.c || 0),
+    topRoadmapItems,
+    perPostMetrics: logs.slice(0, 8).map((d) => ({
+      id: String(d.id),
+      title: d.title,
+      views: Number(d.views || 0),
+      likes: Number(d.likes || 0),
+      wishlistClicks: Number(d.wishlist_clicks || 0),
+      demoPlays: Number(d.demo_plays || 0),
+    })),
+  });
+});
+
+// Team Board 2.0 (Role + Compensation Filters & Auto-Portfolio Applications)
+const formatTeamBoardPost = (row: any) => {
+  const apps = db.prepare('SELECT * FROM team_board_apps WHERE post_id = ? ORDER BY id DESC').all(row.id) as any[];
+  return {
+    ...row,
+    id: String(row.id),
+    applications: apps.map((a) => {
+      let portfolio: any = {};
+      try { portfolio = JSON.parse(a.portfolio_summary_json || '{}'); } catch {}
+      return {
+        ...a,
+        id: String(a.id),
+        post_id: String(a.post_id),
+        portfolio,
+      };
+    }),
+  };
+};
+
+app.get('/api/team-board', (req, res) => {
+  const role = String(req.query?.role || '').trim();
+  const comp = String(req.query?.compensation || '').trim();
+  let sql = 'SELECT * FROM team_board_posts WHERE 1=1';
+  const params: any[] = [];
+  if (role && role !== '전체') {
+    sql += ' AND role_needed LIKE ?';
+    params.push(`%${role}%`);
+  }
+  if (comp && comp !== '전체') {
+    sql += ' AND compensation LIKE ?';
+    params.push(`%${comp}%`);
+  }
+  sql += ' ORDER BY id DESC LIMIT 40';
+  const rows = db.prepare(sql).all(...params) as any[];
+  res.json(rows.map(formatTeamBoardPost));
+});
+
+app.post('/api/team-board', (req, res) => {
+  const { project_title, author, engine, role_needed, compensation, summary, contact_url } = req.body || {};
+  const cleanTitle = String(project_title || '').trim().slice(0, 80);
+  const cleanSummary = String(summary || '').trim().slice(0, 400);
+  if (!cleanTitle || !cleanSummary) {
+    return res.status(400).json({ error: '프로젝트 제목과 모집 설명을 입력해 주세요.' });
+  }
+  db.prepare(
+    'INSERT INTO team_board_posts (project_title, author, engine, role_needed, compensation, summary, contact_url, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    cleanTitle,
+    String(author || 'IndieDev').trim().slice(0, 40) || 'IndieDev',
+    String(engine || 'Unity 6').trim().slice(0, 30),
+    String(role_needed || '프로그래머').trim().slice(0, 40),
+    String(compensation || '수익배분(Rev-Share)').trim().slice(0, 40),
+    cleanSummary,
+    safeExternalHref(contact_url) || null,
+    'OPEN'
+  );
+  const rows = db.prepare('SELECT * FROM team_board_posts ORDER BY id DESC LIMIT 40').all() as any[];
+  res.status(201).json(rows.map(formatTeamBoardPost));
+});
+
+app.post('/api/team-board/:id/apply', (req, res) => {
+  const postId = Number(req.params.id);
+  const postRow: any = db.prepare('SELECT * FROM team_board_posts WHERE id = ?').get(postId);
+  if (!postRow) return res.status(404).json({ error: 'Recruitment post not found' });
+
+  const applicant = String(req.body?.applicant || 'Creator').trim().slice(0, 40) || 'Creator';
+  const role = String(req.body?.role || postRow.role_needed || '협업 지원').trim().slice(0, 40);
+  const message = String(req.body?.message || '').trim().slice(0, 300);
+  if (!message) return res.status(400).json({ error: '지원 메시지를 입력해 주세요.' });
+
+  // Auto-attach applicant's DevGround portfolio summary
+  let portfolioSummary = { devlogCount: 0, assetCount: 0, totalLikes: 0, activeDaysLast90: 0, engine: 'Unity' };
+  try {
+    const u: any = db.prepare('SELECT id, engine FROM users WHERE username = ?').get(applicant);
+    if (u) {
+      const dc = (db.prepare('SELECT COUNT(*) as c FROM devlogs WHERE user_id = ?').get(u.id) as any)?.c || 0;
+      const ac = (db.prepare('SELECT COUNT(*) as c FROM assets WHERE user_id = ?').get(u.id) as any)?.c || 0;
+      const tl = (db.prepare('SELECT COALESCE(SUM(likes), 0) as s FROM devlogs WHERE user_id = ?').get(u.id) as any)?.s || 0;
+      const daysSet = new Set(
+        (db.prepare("SELECT date(created_at) as d FROM devlogs WHERE user_id = ? AND created_at >= date('now', '-90 days')").all(u.id) as any[]).map((r) => r.d)
+      );
+      portfolioSummary = {
+        devlogCount: Number(dc),
+        assetCount: Number(ac),
+        totalLikes: Number(tl),
+        activeDaysLast90: daysSet.size,
+        engine: String(u.engine || 'Unity'),
+      };
+    }
+  } catch {}
+
+  db.prepare(
+    'INSERT INTO team_board_apps (post_id, applicant, role, message, portfolio_summary_json, status) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(postId, applicant, role, message, JSON.stringify(portfolioSummary), 'PENDING');
+
+  try {
+    const leaderUser: any = db.prepare('SELECT id FROM users WHERE username = ?').get(postRow.author);
+    if (leaderUser) {
+      createNotification(
+        leaderUser.id,
+        0,
+        'team_v2_apply',
+        `🤝 @${applicant}님이 [${postRow.project_title}] 팀원 모집(${role})에 DevGround 포트폴리오와 함께 지원했습니다!`,
+        'devlog',
+        1
+      );
+    }
+  } catch {}
+
+  res.status(201).json({ ok: true, post: formatTeamBoardPost(postRow) });
+});
+
+app.patch('/api/team-board/:id/applications/:appId', (req, res) => {
+  const postId = Number(req.params.id);
+  const appId = Number(req.params.appId);
+  const status = String(req.body?.status || '').trim().toUpperCase();
+  if (!['PENDING', 'ACCEPTED', 'HOLD', 'REJECTED'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+  const postRow: any = db.prepare('SELECT * FROM team_board_posts WHERE id = ?').get(postId);
+  const appRow: any = db.prepare('SELECT * FROM team_board_apps WHERE id = ? AND post_id = ?').get(appId, postId);
+  if (!postRow || !appRow) return res.status(404).json({ error: 'Application not found' });
+
+  db.prepare('UPDATE team_board_apps SET status = ? WHERE id = ?').run(status, appId);
+
+  try {
+    const applicantUser: any = db.prepare('SELECT id FROM users WHERE username = ?').get(appRow.applicant);
+    if (applicantUser) {
+      const label = status === 'ACCEPTED' ? '✅ 합류 승인' : status === 'HOLD' ? '⏸ 보류' : '❌ 거절';
+      createNotification(
+        applicantUser.id,
+        0,
+        'team_v2_decision',
+        `🤝 [${postRow.project_title}] 지원서 상태가 [${label}]으로 변경되었습니다!`,
+        'devlog',
+        1
+      );
+    }
+  } catch {}
+
+  res.json({ ok: true, post: formatTeamBoardPost(postRow) });
+});
+
+// Storage Health & Admin DB Snapshot Backup
+app.get('/api/system/storage-health', (_req, res) => {
+  let dbSizeKb = 0;
+  let uploadFileCount = 0;
+  try {
+    const st = fs.statSync(path.join(process.cwd(), 'database.sqlite'));
+    dbSizeKb = Math.round(st.size / 1024);
+  } catch {}
+  try {
+    uploadFileCount = fs.readdirSync(UPLOAD_DIR).length;
+  } catch {}
+
+  const cnt = (sql: string) => {
+    try { return Number((db.prepare(sql).get() as any)?.c || 0); } catch { return 0; }
+  };
+
+  res.json({
+    dbMode: 'sqlite',
+    dbSizeKb,
+    uploadFileCount,
+    hasCloudinary: Boolean(CLOUDINARY_CLOUD_NAME && CLOUDINARY_UPLOAD_PRESET),
+    hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
+    uptimeSec: Math.round(process.uptime()),
+    tableCounts: {
+      users: cnt('SELECT COUNT(*) as c FROM users'),
+      devlogs: cnt('SELECT COUNT(*) as c FROM devlogs'),
+      assets: cnt('SELECT COUNT(*) as c FROM assets'),
+      qa_issues: cnt('SELECT COUNT(*) as c FROM qa_issues'),
+      promos: cnt('SELECT COUNT(*) as c FROM promo_listings'),
+      releases: cnt('SELECT COUNT(*) as c FROM project_releases'),
+      team_posts: cnt('SELECT COUNT(*) as c FROM team_board_posts'),
+    },
+  });
+});
+
+app.get('/api/admin/backup', (req, res) => {
+  const adminKey = process.env.ADMIN_PASSWORD || 'devground2026';
+  const provided = String(req.query?.key || req.headers['x-admin-key'] || '');
+  if (provided !== adminKey) {
+    return res.status(401).json({ error: 'Unauthorized: admin key required' });
+  }
+
+  const dumpTable = (sql: string) => {
+    try { return db.prepare(sql).all(); } catch { return []; }
+  };
+
+  const snapshot = {
+    exportedAt: new Date().toISOString(),
+    tables: {
+      users: dumpTable('SELECT id, username, email, bio, engine, github_url, steam_url, itch_url, created_at FROM users'),
+      devlogs: dumpTable('SELECT * FROM devlogs'),
+      assets: dumpTable('SELECT * FROM assets'),
+      comments: dumpTable('SELECT * FROM comments'),
+      project_settings: dumpTable('SELECT * FROM project_settings'),
+      project_roadmap: dumpTable('SELECT * FROM project_roadmap'),
+      project_releases: dumpTable('SELECT * FROM project_releases'),
+      qa_issues: dumpTable('SELECT * FROM qa_issues'),
+      promo_listings: dumpTable('SELECT * FROM promo_listings'),
+      jam_squads: dumpTable('SELECT * FROM jam_squads'),
+      team_board_posts: dumpTable('SELECT * FROM team_board_posts'),
+      team_board_apps: dumpTable('SELECT * FROM team_board_apps'),
+    },
+  };
+
+  const filename = `devground-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(JSON.stringify(snapshot, null, 2));
 });
 
 app.post('/api/projects/:title/guestbook', (req, res) => {

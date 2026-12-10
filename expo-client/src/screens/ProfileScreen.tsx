@@ -53,9 +53,11 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
   const [patchLang, setPatchLang] = useState<'KR' | 'EN' | 'JP'>('KR');
   const [patchFormat, setPatchFormat] = useState<'STEAM_BBCODE' | 'MARKDOWN'>('STEAM_BBCODE');
   const [patchCopied, setPatchCopied] = useState<boolean>(false);
+  const [storageHealth, setStorageHealth] = useState<any | null>(null);
 
   useEffect(() => {
     fetchProfile();
+    ApiClient.getStorageHealth().then(setStorageHealth).catch(() => {});
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         const saved = window.localStorage.getItem(`devground_idcard_${username}`);
@@ -394,6 +396,36 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
 
       {/* 🟩 Wave 8 Feature 2: Real DB Dev Streak & 12-Week Activity Heatmap */}
       <DevStreakHeatmap username={username} />
+
+      {/* 🛡️ Wave 10 Feature 5: Server Storage & DB Operations Diagnostics */}
+      {storageHealth && (
+        <NeumorphView
+          radius={12}
+          style={{
+            marginHorizontal: 16,
+            marginBottom: 16,
+            padding: 13,
+            backgroundColor: Theme.colors.surface,
+            borderWidth: 1,
+            borderColor: storageHealth.hasCloudinary || storageHealth.hasDatabaseUrl ? '#22C55E' : '#F59E0B',
+          }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+              🛡️ SERVER_STORAGE_DIAG // DB · 업로드 운영 상태
+            </Text>
+            <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#4ADE80', fontFamily: 'monospace' }}>
+              SQLite {storageHealth.dbSizeKb}KB • Uptime {storageHealth.uptimeSec}s
+            </Text>
+          </View>
+          <Text style={{ fontSize: 11, color: Theme.colors.textLight, fontFamily: 'monospace', lineHeight: 18 }}>
+            유저 {storageHealth.tableCounts?.users ?? 0}명 • 개발일지 {storageHealth.tableCounts?.devlogs ?? 0}편 • 에셋 {storageHealth.tableCounts?.assets ?? 0}개 • QA {storageHealth.tableCounts?.qa_issues ?? 0}건 • 릴리즈 {storageHealth.tableCounts?.releases ?? 0}건 • 업로드 파일 {storageHealth.uploadFileCount}개
+          </Text>
+          <Text style={{ fontSize: 10.5, color: storageHealth.hasCloudinary ? '#4ADE80' : '#FBBF24', marginTop: 4 }}>
+            {storageHealth.hasCloudinary ? '☁️ Cloudinary 영구 이미지 스토리지 연결됨' : '⚠️ 로컬 디스크(/uploads) 모드 · 관리자 /api/admin/backup JSON 스냅샷 지원'}
+          </Text>
+        </NeumorphView>
+      )}
 
       {/* 🌱 Wave 6 Feature 2: Developer 16-Week Activity Grass Heatmap & Badges */}
       <NeumorphView

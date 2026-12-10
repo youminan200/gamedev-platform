@@ -45,6 +45,18 @@ export const ProjectHubModal: React.FC<Props> = ({
   const [roadmapDesc, setRoadmapDesc] = useState('');
   const [addingRoadmap, setAddingRoadmap] = useState(false);
 
+  // Wave 10: Detail Tabs + Releases + Creator Analytics
+  const [detailTab, setDetailTab] = useState<'overview' | 'releases' | 'analytics'>('overview');
+  const [relVersion, setRelVersion] = useState('');
+  const [relChannel, setRelChannel] = useState<'alpha' | 'beta' | 'demo' | 'release'>('alpha');
+  const [relChangelog, setRelChangelog] = useState('');
+  const [relBuildUrl, setRelBuildUrl] = useState('');
+  const [publishingRelease, setPublishingRelease] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
+  const [analyticsData, setAnalyticsData] = useState<any | null>(null);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+  const [copiedPatchId, setCopiedPatchId] = useState<string | null>(null);
+
   // Guestbook & Share
   const [guestMsg, setGuestMsg] = useState('');
   const [submittingGuest, setSubmittingGuest] = useState(false);
@@ -62,11 +74,20 @@ export const ProjectHubModal: React.FC<Props> = ({
     setLoadingDetail(true);
     setPrivateGate(null);
     setSettingsMsg(null);
+    setDetailTab('overview');
+    setAnalyticsData(null);
     ApiClient.getProjectDetail(title, code)
       .then((res) => {
         setDetailData(res);
         setOwnerIsPrivate(Boolean(res?.project?.is_private));
         setOwnerAccessCode(String(res?.project?.access_code || ''));
+        if (res?.project?.is_owner) {
+          setLoadingAnalytics(true);
+          ApiClient.getProjectAnalytics(title)
+            .then(setAnalyticsData)
+            .catch(() => {})
+            .finally(() => setLoadingAnalytics(false));
+        }
       })
       .catch((err: any) => {
         setDetailData(null);
@@ -455,6 +476,222 @@ export const ProjectHubModal: React.FC<Props> = ({
                   </View>
                 </View>
 
+                {/* Wave 10: Project Detail 3-Tab Switcher */}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {([
+                    { k: 'overview', l: '🏠 개요 · 로드맵 · 타임라인' },
+                    { k: 'releases', l: `📦 빌드 릴리즈 (${detailData.releases?.length || 0})` },
+                    ...(detailData.project.is_owner ? [{ k: 'analytics', l: '📊 크리에이터 통계' }] : []),
+                  ] as Array<{ k: 'overview' | 'releases' | 'analytics'; l: string }>).map((t) => {
+                    const active = detailTab === t.k;
+                    return (
+                      <TouchableOpacity
+                        key={t.k}
+                        onPress={() => setDetailTab(t.k)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 7,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: active ? '#A855F7' : Theme.colors.border,
+                          backgroundColor: active ? 'rgba(168, 85, 247, 0.2)' : Theme.colors.background,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#E9D5FF' : Theme.colors.textLight }}>
+                          {t.l}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {detailTab === 'releases' ? (
+                  <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: '#00E5FF', borderRadius: 12, padding: 14, gap: 12 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+                      📦 버전별 릴리즈 노트 & 빌드 아카이브 (새 배포 시 팔로워 자동 알림)
+                    </Text>
+
+                    {detailData.project.is_owner && (
+                      <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 10, gap: 8 }}>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                          <TextInput
+                            style={{ width: 140, backgroundColor: Theme.colors.background, color: Theme.colors.text, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12 }}
+                            value={relVersion}
+                            onChangeText={setRelVersion}
+                            placeholder="버전 (예: v0.3.0)"
+                            placeholderTextColor={Theme.colors.textLight}
+                          />
+                          {(['alpha', 'beta', 'demo', 'release'] as const).map((ch) => (
+                            <TouchableOpacity
+                              key={ch}
+                              onPress={() => setRelChannel(ch)}
+                              style={{
+                                paddingHorizontal: 9,
+                                paddingVertical: 5,
+                                borderRadius: 5,
+                                borderWidth: 1,
+                                borderColor: relChannel === ch ? '#00E5FF' : Theme.colors.border,
+                                backgroundColor: relChannel === ch ? 'rgba(0, 229, 255, 0.16)' : Theme.colors.background,
+                              }}
+                            >
+                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: relChannel === ch ? '#00E5FF' : Theme.colors.textLight, fontFamily: 'monospace' }}>
+                                {ch.toUpperCase()}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        <TextInput
+                          style={{ backgroundColor: Theme.colors.background, color: Theme.colors.text, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12 }}
+                          value={relBuildUrl}
+                          onChangeText={setRelBuildUrl}
+                          placeholder="빌드 다운로드 / WebGL 데모 URL (선택)"
+                          placeholderTextColor={Theme.colors.textLight}
+                          autoCapitalize="none"
+                        />
+                        <TextInput
+                          style={{ backgroundColor: Theme.colors.background, color: Theme.colors.text, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12, minHeight: 56 }}
+                          multiline
+                          value={relChangelog}
+                          onChangeText={setRelChangelog}
+                          placeholder="이번 버전 패치 노트 및 개선 사항..."
+                          placeholderTextColor={Theme.colors.textLight}
+                        />
+                        {releaseError ? <Text style={{ fontSize: 11, color: '#F43F5E', fontWeight: '700' }}>⚠️ {releaseError}</Text> : null}
+                        <TouchableOpacity
+                          disabled={publishingRelease}
+                          onPress={async () => {
+                            if (!selectedTitle || publishingRelease) return;
+                            setReleaseError(null);
+                            setPublishingRelease(true);
+                            try {
+                              const updated = await ApiClient.createProjectRelease(selectedTitle, {
+                                version: relVersion.trim(),
+                                channel: relChannel,
+                                changelog: relChangelog.trim(),
+                                build_url: relBuildUrl.trim() || undefined,
+                              });
+                              setDetailData((prev: any) => (prev ? { ...prev, releases: updated } : prev));
+                              setRelVersion('');
+                              setRelChangelog('');
+                              setRelBuildUrl('');
+                            } catch (e: any) {
+                              setReleaseError(e?.message || '릴리즈 등록 실패');
+                            } finally {
+                              setPublishingRelease(false);
+                            }
+                          }}
+                          style={{ backgroundColor: '#22C55E', paddingVertical: 8, borderRadius: 6, alignItems: 'center' }}
+                        >
+                          <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                            {publishingRelease ? '배포 등록 중...' : '🚀 새 빌드 릴리즈 등록 & 팔로워 알림 발송'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+
+                    {(detailData.releases || []).length === 0 ? (
+                      <Text style={{ fontSize: 12, color: Theme.colors.textLight }}>등록된 빌드 릴리즈가 없습니다.</Text>
+                    ) : (
+                      (detailData.releases || []).map((rel: any) => {
+                        const chColor = rel.channel === 'release' ? '#22C55E' : rel.channel === 'demo' ? '#00E5FF' : rel.channel === 'beta' ? '#A855F7' : '#F59E0B';
+                        return (
+                          <View key={rel.id} style={{ backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 9, padding: 11, gap: 6 }}>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                                <View style={{ borderWidth: 1, borderColor: chColor, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
+                                  <Text style={{ fontSize: 10, fontWeight: '900', color: chColor, fontFamily: 'monospace' }}>
+                                    {String(rel.channel || 'alpha').toUpperCase()}
+                                  </Text>
+                                </View>
+                                <Text style={{ fontSize: 14, fontWeight: '900', color: Theme.colors.text, fontFamily: 'monospace' }}>
+                                  {rel.version}
+                                </Text>
+                              </View>
+                              <Text style={{ fontSize: 10.5, color: Theme.colors.textLight, fontFamily: 'monospace' }}>
+                                @{rel.author} • {String(rel.created_at || '').slice(0, 10)}
+                              </Text>
+                            </View>
+                            <Text style={{ fontSize: 12, color: Theme.colors.textLight, lineHeight: 18 }}>{rel.changelog}</Text>
+                            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                              {rel.build_url ? (
+                                <TouchableOpacity
+                                  onPress={() => Linking.openURL(rel.build_url)}
+                                  style={{ backgroundColor: '#00E5FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 5 }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>▶ 빌드 실행/다운로드 ↗</Text>
+                                </TouchableOpacity>
+                              ) : null}
+                              <TouchableOpacity
+                                onPress={() => {
+                                  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+                                    navigator.clipboard.writeText(`[${rel.version}] ${rel.changelog}`).catch(() => {});
+                                  }
+                                  setCopiedPatchId(rel.id);
+                                  setTimeout(() => setCopiedPatchId((p) => (p === rel.id ? null : p)), 1500);
+                                }}
+                                style={{ borderWidth: 1, borderColor: Theme.colors.border, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 5 }}
+                              >
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: Theme.colors.textLight }}>
+                                  {copiedPatchId === rel.id ? '✅ 복사됨' : '📋 패치노트 복사'}
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                        );
+                      })
+                    )}
+                  </View>
+                ) : detailTab === 'analytics' && detailData.project.is_owner ? (
+                  <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: '#22C55E', borderRadius: 12, padding: 14, gap: 12 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#4ADE80', fontFamily: 'monospace' }}>
+                      📊 CREATOR_ANALYTICS // 제작자 전용 프로젝트 성과 대시보드
+                    </Text>
+                    {loadingAnalytics || !analyticsData ? (
+                      <ActivityIndicator size="small" color="#22C55E" />
+                    ) : (
+                      <>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                          {[
+                            { label: '누적 조회수', val: `${analyticsData.totalViews}`, color: '#00E5FF' },
+                            { label: 'Steam 위시 전환', val: `${analyticsData.totalWishlistClicks}회 (${analyticsData.wishlistCtrPct}%)`, color: '#66C0F4' },
+                            { label: '데모 플레이', val: `${analyticsData.totalDemoPlays}회 (평균 ${analyticsData.avgDemoPlaySec}s)`, color: '#F59E0B' },
+                            { label: 'QA 해결률', val: `${analyticsData.qaFixed}/${analyticsData.qaTotal} (${analyticsData.qaResolveRatePct}%)`, color: '#22C55E' },
+                            { label: '크리에이터 팔로워', val: `${analyticsData.followerCount}명`, color: '#A855F7' },
+                          ].map((kpi) => (
+                            <View key={kpi.label} style={{ flexGrow: 1, flexBasis: 145, backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: kpi.color, borderRadius: 8, padding: 10 }}>
+                              <Text style={{ fontSize: 10.5, color: Theme.colors.textLight, fontFamily: 'monospace' }}>{kpi.label}</Text>
+                              <Text style={{ fontSize: 14.5, fontWeight: '900', color: kpi.color, marginTop: 4, fontFamily: 'monospace' }}>{kpi.val}</Text>
+                            </View>
+                          ))}
+                        </View>
+
+                        <View style={{ gap: 6 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: Theme.colors.text, fontFamily: 'monospace' }}>
+                            📈 에피소드별 조회/찜/데모 성과
+                          </Text>
+                          {(analyticsData.perPostMetrics || []).map((m: any) => {
+                            const maxViews = Math.max(1, ...(analyticsData.perPostMetrics || []).map((x: any) => Number(x.views || 0)));
+                            const barPct = Math.max(8, Math.round((Number(m.views || 0) / maxViews) * 100));
+                            return (
+                              <View key={m.id} style={{ gap: 3 }}>
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                                  <Text numberOfLines={1} style={{ fontSize: 11.5, fontWeight: '700', color: Theme.colors.text, flex: 1 }}>{m.title}</Text>
+                                  <Text style={{ fontSize: 10.5, color: Theme.colors.textLight, fontFamily: 'monospace' }}>
+                                    👁 {m.views} · ♥ {m.likes} · 찜 {m.wishlistClicks} · ▶ {m.demoPlays}
+                                  </Text>
+                                </View>
+                                <View style={{ height: 6, backgroundColor: Theme.colors.pillBg, borderRadius: 3, overflow: 'hidden' }}>
+                                  <View style={{ width: `${barPct}%`, height: '100%', backgroundColor: '#00E5FF' }} />
+                                </View>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      </>
+                    )}
+                  </View>
+                ) : (
+                  <>
                 {/* 🗺️ Wave 9 Feature 4: Public Roadmap & Fan Upvote */}
                 <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: '#00E5FF', borderRadius: 12, padding: 14, gap: 10 }}>
                   <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
@@ -650,6 +887,8 @@ export const ProjectHubModal: React.FC<Props> = ({
                     </View>
                   ))}
                 </View>
+                  </>
+                )}
               </>
             )}
           </ScrollView>

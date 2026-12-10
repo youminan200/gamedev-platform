@@ -5,6 +5,7 @@ import { ApiClient } from '../api/ApiClient';
 import { NeumorphView } from '../components/NeumorphView';
 import { Asset3DViewer } from '../components/Asset3DViewer';
 import { SfxForgeModal } from '../components/SfxForgeModal';
+import { ShaderVfxLabModal } from '../components/ShaderVfxLabModal';
 import { Asset } from '../models/DevLog';
 
 type SpriteGridMode = '1x1' | '4x1' | '4x4';
@@ -105,6 +106,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
   const [modalVisible, setModalVisible] = useState(false);
   const [pixelModalVisible, setPixelModalVisible] = useState(false);
   const [sfxModalVisible, setSfxModalVisible] = useState(false);
+  const [shaderModalVisible, setShaderModalVisible] = useState(false);
   const [remixTarget, setRemixTarget] = useState<{ url: string; title: string } | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
@@ -830,6 +832,12 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                 <Text style={[styles.uploadButtonText, { color: Theme.isDark ? '#00E5FF' : '#0E7490' }]}>🎹 SFX 합성기</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                style={[styles.uploadButton, { backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.16)' : '#F5F3FF', borderColor: '#A855F7' }]}
+                onPress={() => setShaderModalVisible(true)}
+              >
+                <Text style={[styles.uploadButtonText, { color: Theme.isDark ? '#D8B4FE' : '#6D28D9' }]}>✨ 셰이더 랩</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 style={[styles.uploadButton, { backgroundColor: Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7', borderColor: '#F59E0B' }]}
                 onPress={() => setPixelModalVisible(true)}
               >
@@ -1023,6 +1031,12 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
       <SfxForgeModal
         visible={sfxModalVisible}
         onClose={() => setSfxModalVisible(false)}
+        onPublished={fetchAssets}
+        onRequireLogin={onRequireLogin}
+      />
+      <ShaderVfxLabModal
+        visible={shaderModalVisible}
+        onClose={() => setShaderModalVisible(false)}
         onPublished={fetchAssets}
         onRequireLogin={onRequireLogin}
       />

@@ -1337,6 +1337,105 @@ export const ApiClient = {
     }
     return { ok: true, filename };
   },
+
+  // ── Wave 10: Project Releases & Analytics, Team Board 2.0, Storage Health ──
+  createProjectRelease: async (
+    title: string,
+    data: { version: string; channel: 'alpha' | 'beta' | 'demo' | 'release'; changelog: string; build_url?: string }
+  ): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}/releases`, {
+      method: 'POST',
+      headers: ApiClient.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '새 빌드 릴리즈 등록 실패');
+    return body;
+  },
+
+  getProjectAnalytics: async (title: string): Promise<any> => {
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}/analytics`, {
+      headers: ApiClient.getHeaders(),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '프로젝트 통계 조회 실패');
+    return body;
+  },
+
+  getTeamBoardV2: async (filters?: { role?: string; compensation?: string }): Promise<any[]> => {
+    try {
+      const params = new URLSearchParams();
+      if (filters?.role && filters.role !== '전체') params.set('role', filters.role);
+      if (filters?.compensation && filters.compensation !== '전체') params.set('compensation', filters.compensation);
+      const q = params.toString() ? `?${params.toString()}` : '';
+      const response = await fetchWithRetry(`${BASE_URL}/team-board${q}`, { method: 'GET' }, 1, 12000);
+      if (!response.ok) return [];
+      return await response.json();
+    } catch {
+      return [];
+    }
+  },
+
+  createTeamBoardV2: async (data: {
+    project_title: string;
+    author: string;
+    engine: string;
+    role_needed: string;
+    compensation: string;
+    summary: string;
+    contact_url?: string;
+  }): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/team-board`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '팀원 모집 등록 실패');
+    return body;
+  },
+
+  applyTeamBoardV2: async (
+    postId: string,
+    data: { applicant: string; role: string; message: string }
+  ): Promise<{ ok: boolean; post?: any }> => {
+    const response = await fetch(`${BASE_URL}/team-board/${encodeURIComponent(postId)}/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '지원서 전송 실패');
+    return body;
+  },
+
+  updateTeamAppStatusV2: async (
+    postId: string,
+    appId: string,
+    status: 'PENDING' | 'ACCEPTED' | 'HOLD' | 'REJECTED'
+  ): Promise<{ ok: boolean; post?: any }> => {
+    const response = await fetch(
+      `${BASE_URL}/team-board/${encodeURIComponent(postId)}/applications/${encodeURIComponent(appId)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      }
+    );
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '지원 상태 변경 실패');
+    return body;
+  },
+
+  getStorageHealth: async (): Promise<any | null> => {
+    try {
+      const response = await fetch(`${BASE_URL}/system/storage-health`);
+      if (!response.ok) return null;
+      return await response.json();
+    } catch {
+      return null;
+    }
+  },
 };
 
 // 앱/웹 로드 시 백그라운드로 Render 24시간 서버 웜업 (콜드 스타트 지연 완화)

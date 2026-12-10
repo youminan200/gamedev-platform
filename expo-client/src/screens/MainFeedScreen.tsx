@@ -16,6 +16,9 @@ import { DevStreakHeatmap } from '../components/DevStreakHeatmap';
 import { CommandPaletteModal } from '../components/CommandPaletteModal';
 import { WeeklyAwardsModal } from '../components/WeeklyAwardsModal';
 import { SfxForgeModal } from '../components/SfxForgeModal';
+import { ShaderVfxLabModal } from '../components/ShaderVfxLabModal';
+import { TeamBoardV2Modal } from '../components/TeamBoardV2Modal';
+import { PwaInstallBanner } from '../components/PwaInstallBanner';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -57,6 +60,8 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState<boolean>(false);
   const [weeklyAwardsOpen, setWeeklyAwardsOpen] = useState<boolean>(false);
   const [sfxForgeOpen, setSfxForgeOpen] = useState<boolean>(false);
+  const [shaderLabOpen, setShaderLabOpen] = useState<boolean>(false);
+  const [teamBoardV2Open, setTeamBoardV2Open] = useState<boolean>(false);
   const [weeklyRankMap, setWeeklyRankMap] = useState<Record<string, number>>({});
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => ApiClient.getBookmarks('devlog'));
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -1531,6 +1536,7 @@ public class EnemyFollowOptimized : MonoBehaviour
       {/* SECTION 01: DEVLOGS FEED CONTROLS */}
       {activeSection === 'feed' && (
         <>
+          <PwaInstallBanner />
           <View style={styles.jamFeature}>
             <View style={{ flexGrow: 1 }}>
               <Text style={styles.gameTitle}>🔥 개발 중인 게임을 공유해 보세요</Text>
@@ -1597,6 +1603,22 @@ public class EnemyFollowOptimized : MonoBehaviour
                   <Text style={[styles.quietActionText, { color: Theme.isDark ? '#00E5FF' : '#0E7490' }]}>🎹 SFX 합성기</Text>
                 </TouchableOpacity>
               )}
+              {Platform.OS === 'web' && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => setShaderLabOpen(true)}
+                  style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.15)' : '#F5F3FF', borderColor: '#A855F7' }]}
+                >
+                  <Text style={[styles.quietActionText, { color: Theme.isDark ? '#D8B4FE' : '#6D28D9' }]}>✨ 셰이더 랩</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => setTeamBoardV2Open(true)}
+                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(34, 197, 94, 0.15)' : '#ECFDF5', borderColor: '#22C55E' }]}
+              >
+                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#4ADE80' : '#047857' }]}>🤝 팀 빌딩 2.0</Text>
+              </TouchableOpacity>
               {Platform.OS === 'web' && (
                 <TouchableOpacity
                   accessibilityRole="button"
@@ -7011,6 +7033,19 @@ public class EnemyFollowOptimized : MonoBehaviour
         onPublished={() => onOpenAssetHub?.()}
         onRequireLogin={onAuthClick}
       />
+      <ShaderVfxLabModal
+        visible={shaderLabOpen}
+        onClose={() => setShaderLabOpen(false)}
+        onPublished={() => onOpenAssetHub?.()}
+        onRequireLogin={onAuthClick}
+      />
+      <TeamBoardV2Modal
+        visible={teamBoardV2Open}
+        username={username}
+        onClose={() => setTeamBoardV2Open(false)}
+        onAuthClick={onAuthClick}
+        onAuthorClick={handleOpenAuthorModal}
+      />
       <CommandPaletteModal
         visible={cmdPaletteOpen}
         onClose={() => setCmdPaletteOpen(false)}
@@ -7025,6 +7060,8 @@ public class EnemyFollowOptimized : MonoBehaviour
         onOpenCrossPromo={() => setCrossPromoOpen(true)}
         onOpenWeeklyAwards={() => setWeeklyAwardsOpen(true)}
         onOpenSfxForge={() => setSfxForgeOpen(true)}
+        onOpenShaderLab={() => setShaderLabOpen(true)}
+        onOpenTeamBoardV2={() => setTeamBoardV2Open(true)}
         onOpenSteamGrowth={() => setSteamGrowthOpen(true)}
         onToggleTheme={handleToggleTheme}
       />
