@@ -10,6 +10,9 @@ import PlayLoopBaasModal from '../components/PlayLoopBaasModal';
 import SteamGrowthStudioModal from '../components/SteamGrowthStudioModal';
 import BetaPlaytestHubModal from '../components/BetaPlaytestHubModal';
 import IndieLaunchHubModal from '../components/IndieLaunchHubModal';
+import { ProjectHubModal } from '../components/ProjectHubModal';
+import { CrossPromoModal } from '../components/CrossPromoModal';
+import { DevStreakHeatmap } from '../components/DevStreakHeatmap';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -35,6 +38,19 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [squadEngine, setSquadEngine] = useState('Unity 6');
   const [squadSubmitting, setSquadSubmitting] = useState(false);
   const [joiningSquadKey, setJoiningSquadKey] = useState<string | null>(null);
+  const [selectedProjectTitle, setSelectedProjectTitle] = useState<string | null>(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('project');
+    }
+    return null;
+  });
+  const [projectHubOpen, setProjectHubOpen] = useState<boolean>(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      return Boolean(new URLSearchParams(window.location.search).get('project'));
+    }
+    return false;
+  });
+  const [crossPromoOpen, setCrossPromoOpen] = useState<boolean>(false);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => ApiClient.getBookmarks('devlog'));
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -1526,6 +1542,23 @@ public class EnemyFollowOptimized : MonoBehaviour
               >
                 <Text style={[styles.quietActionText, { color: Theme.isDark ? '#4ADE80' : '#047857' }]}>💼 수익·프레스킷·행사</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => {
+                  setSelectedProjectTitle(null);
+                  setProjectHubOpen(true);
+                }}
+                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.15)' : '#F5F3FF', borderColor: '#A855F7' }]}
+              >
+                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#D8B4FE' : '#6D28D9' }]}>🎮 프로젝트 허브</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => setCrossPromoOpen(true)}
+                style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(255, 107, 44, 0.14)' : '#FFF7ED', borderColor: '#FF6B2C' }]}
+              >
+                <Text style={[styles.quietActionText, { color: Theme.isDark ? '#FB923C' : '#C2410C' }]}>📣 품앗이·키배포</Text>
+              </TouchableOpacity>
             </View>
           </View>
           <View style={[styles.jamFeature, { borderColor: Theme.isDark ? 'rgba(255, 107, 44, 0.45)' : Theme.colors.border }]}>
@@ -2448,6 +2481,10 @@ public class EnemyFollowOptimized : MonoBehaviour
               compactSquare={isCompactSquare}
               isFollowingAuthor={followingUsers.includes(item.author)}
               onToggleFollowAuthor={handleToggleFollowAuthor}
+              onSeriesClick={(seriesTitle) => {
+                setSelectedProjectTitle(seriesTitle);
+                setProjectHubOpen(true);
+              }}
             />
           </View>
         )}
@@ -2542,6 +2579,8 @@ public class EnemyFollowOptimized : MonoBehaviour
                     <Text style={{ fontSize: 11, color: Theme.colors.textLight }}>Likes</Text>
                   </View>
                 </View>
+
+                <DevStreakHeatmap username={authorModalProfile.user.username} compact />
 
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
                   {authorModalProfile.user.github_url ? (
@@ -6896,6 +6935,20 @@ public class EnemyFollowOptimized : MonoBehaviour
         visible={launchHubOpen}
         onClose={() => setLaunchHubOpen(false)}
         username={username}
+      />
+      <ProjectHubModal
+        visible={projectHubOpen}
+        initialProjectTitle={selectedProjectTitle}
+        username={username}
+        onClose={() => setProjectHubOpen(false)}
+        onDevLogClick={onDevLogClick}
+        onAuthClick={onAuthClick}
+      />
+      <CrossPromoModal
+        visible={crossPromoOpen}
+        username={username}
+        onClose={() => setCrossPromoOpen(false)}
+        onAuthClick={onAuthClick}
       />
 
       {liveToastNotif && (

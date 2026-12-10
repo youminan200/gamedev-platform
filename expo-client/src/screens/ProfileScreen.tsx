@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, 
 import { Theme } from '../theme';
 import { ApiClient } from '../api/ApiClient';
 import { NeumorphView } from '../components/NeumorphView';
+import { DevStreakHeatmap } from '../components/DevStreakHeatmap';
 import { UserProfile } from '../models/DevLog';
 
 interface Props {
@@ -390,6 +391,9 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
           <Text style={styles.statLabel}>받은 응원</Text>
         </NeumorphView>
       </View>
+
+      {/* 🟩 Wave 8 Feature 2: Real DB Dev Streak & 12-Week Activity Heatmap */}
+      <DevStreakHeatmap username={username} />
 
       {/* 🌱 Wave 6 Feature 2: Developer 16-Week Activity Grass Heatmap & Badges */}
       <NeumorphView

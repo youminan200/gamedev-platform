@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, FlatList, TextInput, Activity
 import { Theme } from '../theme';
 import { ApiClient } from '../api/ApiClient';
 import { NeumorphView } from '../components/NeumorphView';
+import { QaIssueBoard } from '../components/QaIssueBoard';
 
 interface Props {
   id: string;
@@ -482,6 +483,12 @@ export const DetailScreen: React.FC<{
           })()}
         </NeumorphView>
       ) : null}
+      <QaIssueBoard
+        devlogId={String(id)}
+        devlogAuthor={devlog.author}
+        currentUsername={currentUsername}
+        onRequireLogin={onRequireLogin}
+      />
       <View style={styles.divider} />
             <Text style={styles.commentsTitle}>💬 DEV_FEEDBACK & STICKERS ({devlog.comments?.length || 0})</Text>
       <Text style={{ fontSize: 11.5, color: Theme.colors.textLight, fontFamily: 'monospace', marginBottom: 8 }}>

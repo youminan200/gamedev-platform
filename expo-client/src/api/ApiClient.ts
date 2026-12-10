@@ -1082,6 +1082,170 @@ export const ApiClient = {
     if (!response.ok) throw new Error(body?.error || '팔로우 처리 실패 (로그인 필요)');
     return body;
   },
+
+  // ── Wave 8: Project Hub, GitHub Commits & Streak, QA Issues, Cross-Promo/KeyDrop, Asset Starter Pack ZIP ──
+  getProjects: async (): Promise<any[]> => {
+    try {
+      const response = await fetchWithRetry(`${BASE_URL}/projects`, { method: 'GET' }, 1, 12000);
+      if (!response.ok) return [];
+      return await response.json();
+    } catch {
+      return [];
+    }
+  },
+
+  getProjectDetail: async (title: string): Promise<any> => {
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}`);
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '프로젝트 상세 조회 실패');
+    return body;
+  },
+
+  postProjectGuestbook: async (title: string, author: string, message: string): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}/guestbook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ author, message }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '방명록 등록 실패');
+    return body;
+  },
+
+  fetchGithubCommits: async (repo: string): Promise<{ repo: string; commits: Array<{ sha: string; message: string; author: string; date: string; url: string }> }> => {
+    const response = await fetch(`${BASE_URL}/github/commits?repo=${encodeURIComponent(repo)}`);
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || 'GitHub 커밋 불러오기 실패');
+    return body;
+  },
+
+  getUserStreak: async (username: string): Promise<{
+    username: string;
+    currentStreak: number;
+    longestStreak: number;
+    totalActiveDays: number;
+    totalContributions: number;
+    days: Array<{ date: string; count: number }>;
+  } | null> => {
+    try {
+      const response = await fetch(`${BASE_URL}/users/${encodeURIComponent(username)}/streak`);
+      if (!response.ok) return null;
+      return await response.json();
+    } catch {
+      return null;
+    }
+  },
+
+  getDevLogIssues: async (devlogId: string): Promise<{ issues: any[]; qaHunters: Array<{ reporter: string; count: number }> }> => {
+    try {
+      const response = await fetch(`${BASE_URL}/devlogs/${encodeURIComponent(devlogId)}/issues`);
+      if (!response.ok) return { issues: [], qaHunters: [] };
+      return await response.json();
+    } catch {
+      return { issues: [], qaHunters: [] };
+    }
+  },
+
+  createDevLogIssue: async (
+    devlogId: string,
+    data: { category: string; title: string; detail?: string; reporter: string }
+  ): Promise<{ issue: any; issues: any[]; qaHunters: Array<{ reporter: string; count: number }> }> => {
+    const response = await fetch(`${BASE_URL}/devlogs/${encodeURIComponent(devlogId)}/issues`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || 'QA 티켓 등록 실패');
+    return body;
+  },
+
+  updateDevLogIssueStatus: async (
+    devlogId: string,
+    issueId: string,
+    status: 'open' | 'in_progress' | 'fixed'
+  ): Promise<{ issue: any; issues: any[]; qaHunters: Array<{ reporter: string; count: number }> }> => {
+    const response = await fetch(
+      `${BASE_URL}/devlogs/${encodeURIComponent(devlogId)}/issues/${encodeURIComponent(issueId)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      }
+    );
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || 'QA 상태 변경 실패');
+    return body;
+  },
+
+  getPromos: async (type?: string): Promise<any[]> => {
+    try {
+      const q = type && type !== 'all' ? `?type=${encodeURIComponent(type)}` : '';
+      const response = await fetchWithRetry(`${BASE_URL}/promos${q}`, { method: 'GET' }, 1, 12000);
+      if (!response.ok) return [];
+      return await response.json();
+    } catch {
+      return [];
+    }
+  },
+
+  createPromo: async (data: {
+    type: 'bundle' | 'swap' | 'keydrop';
+    title: string;
+    game_name: string;
+    steam_app_id?: string;
+    author: string;
+    description: string;
+    keys_total?: number;
+  }): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/promos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '프로모션 등록 실패');
+    return body;
+  },
+
+  applyPromo: async (
+    promoId: string,
+    data: { applicant: string; channelUrl?: string; note?: string }
+  ): Promise<{ ok: boolean; promo?: any }> => {
+    const response = await fetch(`${BASE_URL}/promos/${encodeURIComponent(promoId)}/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '신청 처리 실패');
+    return body;
+  },
+
+  downloadAssetPack: async (assetIds: string[], engine: 'Unity' | 'Godot' | 'Unreal'): Promise<{ ok: boolean; filename: string }> => {
+    const response = await fetch(`${BASE_URL}/assets/pack`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ assetIds, engine }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body?.error || '스타터 팩 ZIP 생성 실패');
+    }
+    const filename = `devground-starter-pack-${engine.toLowerCase()}.zip`;
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    return { ok: true, filename };
+  },
 };
 
 // 앱/웹 로드 시 백그라운드로 Render 24시간 서버 웜업 (콜드 스타트 지연 완화)

@@ -34,6 +34,9 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
   const [memoGeneratorOpen, setMemoGeneratorOpen] = useState(false);
   const [rawMemoInput, setRawMemoInput] = useState('');
   const [memoCopiedKey, setMemoCopiedKey] = useState<'steam' | 'sns' | 'devlog' | null>(null);
+  const [githubRepoInput, setGithubRepoInput] = useState('');
+  const [fetchingGithub, setFetchingGithub] = useState(false);
+  const [githubError, setGithubError] = useState<string | null>(null);
 
   const buildGeneratedFormats = (raw: string) => {
     const lines = raw
@@ -214,6 +217,47 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
             const generated = buildGeneratedFormats(rawMemoInput);
             return (
               <View style={{ marginTop: 12, gap: 10 }}>
+                {/* 🐙 Wave 8 Feature 2: GitHub 레포 최근 커밋 자동 불러오기 */}
+                <View style={{ backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 10, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                    <TextInput
+                      style={[styles.input, { flex: 1, minWidth: 200, backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12 }]}
+                      value={githubRepoInput}
+                      onChangeText={setGithubRepoInput}
+                      placeholder="🐙 GitHub 레포 연결 (예: owner/repo 또는 GitHub URL)"
+                      placeholderTextColor={Theme.colors.textLight}
+                      autoCapitalize="none"
+                    />
+                    <TouchableOpacity
+                      disabled={fetchingGithub}
+                      onPress={async () => {
+                        if (!githubRepoInput.trim() || fetchingGithub) return;
+                        setGithubError(null);
+                        setFetchingGithub(true);
+                        try {
+                          const res = await ApiClient.fetchGithubCommits(githubRepoInput.trim());
+                          const lines = (res.commits || []).slice(0, 5).map((c) => c.message).filter(Boolean);
+                          if (lines.length === 0) {
+                            setGithubError('최근 커밋 내역이 없습니다.');
+                          } else {
+                            setRawMemoInput(lines.join('\n'));
+                          }
+                        } catch (e: any) {
+                          setGithubError(e?.message || 'GitHub 커밋 불러오기 실패');
+                        } finally {
+                          setFetchingGithub(false);
+                        }
+                      }}
+                      style={{ backgroundColor: '#22C55E', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 }}
+                    >
+                      <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                        {fetchingGithub ? '불러오는 중...' : '🐙 최근 커밋 가져오기'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  {githubError ? <Text style={{ fontSize: 11, color: '#F43F5E', fontWeight: '700' }}>⚠️ {githubError}</Text> : null}
+                </View>
+
                 <TextInput
                   style={[styles.input, { minHeight: 82, backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 10, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined, fontSize: 12.5 }]}
                   multiline

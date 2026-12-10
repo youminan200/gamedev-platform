@@ -8,6 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import baasRouter, { prisma } from './baas/router';
+import { createZipBuffer } from './utils/simpleZip';
 
 dotenv.config();
 
@@ -3573,6 +3574,597 @@ app.post('/api/follows/:username', authenticateToken, (req: any, res: any) => {
   const list = (db.prepare('SELECT following_username FROM user_follows WHERE follower_id = ? ORDER BY id DESC').all(req.user.id) as any[]).map((r) => r.following_username);
   const cntRow = db.prepare('SELECT COUNT(*) as c FROM user_follows WHERE following_username = ?').get(target) as any;
   res.json({ following: followingNow, followingList: list, followerCount: Number(cntRow?.c || 0) });
+});
+
+// ── Wave 8: Project Hub, GitHub Commits & Dev Streak, QA Issue Board, Cross-Promo/Key Drop, Asset Pack ZIP ──
+db.exec(`
+  CREATE TABLE IF NOT EXISTS project_guestbook (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_title TEXT NOT NULL,
+    author TEXT NOT NULL,
+    message TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS qa_issues (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    devlog_id INTEGER NOT NULL,
+    reporter TEXT NOT NULL,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    status TEXT DEFAULT 'open',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS promo_listings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    game_name TEXT NOT NULL,
+    steam_app_id TEXT,
+    author TEXT NOT NULL,
+    description TEXT,
+    keys_total INTEGER DEFAULT 0,
+    keys_claimed INTEGER DEFAULT 0,
+    requests_json TEXT DEFAULT '[]',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+try {
+  const qaCnt = (db.prepare('SELECT COUNT(*) as c FROM qa_issues').get() as any).c;
+  if (qaCnt === 0) {
+    const latestLogs = db.prepare('SELECT id FROM devlogs ORDER BY id DESC LIMIT 3').all() as Array<{ id: number }>;
+    if (latestLogs.length > 0) {
+      const insQa = db.prepare('INSERT INTO qa_issues (devlog_id, reporter, category, title, detail, status) VALUES (?, ?, ?, ?, ?, ?)');
+      insQa.run(latestLogs[0].id, 'PixelKnight', '🎮 조작감', '대시 직후 공중 점프 입력 버퍼가 0.08초 짧게 끊깁니다', '코요테 타임 직후 대시 연계 시 입력 버퍼 0.12초로 늘리면 훨씬 쾌적할 것 같습니다.', 'in_progress');
+      insQa.run(latestLogs[0].id, 'GodotCrafter', '🐛 버그', '16:10 스팀덱 해상도에서 우측 미니맵 12px 잘림', 'Canvas Scaler Match 0.5 조정 시 해결 확인했습니다.', 'fixed');
+      if (latestLogs[1]) {
+        insQa.run(latestLogs[1].id, 'IndieSoundLab', '⚖️ 밸런스', '2페이즈 탄막 속도가 초회 플레이 기준 15% 빠름', '첫 탄막 예고선(0.3s) 추가 추천합니다!', 'open');
+      }
+    }
+  }
+} catch {}
+
+try {
+  const promoCnt = (db.prepare('SELECT COUNT(*) as c FROM promo_listings').get() as any).c;
+  if (promoCnt === 0) {
+    const insPromo = db.prepare(
+      'INSERT INTO promo_listings (type, title, game_name, steam_app_id, author, description, keys_total, keys_claimed, requests_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insPromo.run(
+      'bundle',
+      '2026 K-인디 로그라이크/도트 스팀 번들 합작 파트너 2팀 모집',
+      'Neon Abyssal Dungeon',
+      '3201140',
+      'PixelKnight',
+      '스팀 출시일이 비슷한 2D 도트/액션 인디게임 3~4종을 묶어 Complete-The-Set 번들로 상호 위시리스트 시너지를 낼 팀을 찾습니다.',
+      0,
+      0,
+      JSON.stringify([{ applicant: 'GodotCrafter', channelUrl: 'https://store.steampowered.com/app/3757750/', note: 'Cozy Pixel Valley 합류 희망합니다!', created_at: '2026-12-09' }])
+    );
+    insPromo.run(
+      'swap',
+      '스팀 넥스트 페스트 대비 데모 맞플레이 & 상점 피드백 교환해요',
+      'Cozy Pixel Valley',
+      '3757750',
+      'GodotCrafter',
+      '서로 WebGL/스팀 데모 15분 플레이 후 상점 태그·트레일러·튜토리얼 5줄 정밀 피드백을 교환하실 개발자분 환영합니다.',
+      0,
+      0,
+      '[]'
+    );
+    insPromo.run(
+      'keydrop',
+      '[선착순 20키] 보스러시 얼리빌드 스트리머/리뷰어 베타 키 드랍',
+      'Chrono Parry EX',
+      '2940810',
+      'ShaderWizard',
+      '유튜브·치지직·트위치 인디게임 리뷰어 및 QA 테스터분들께 테스트 빌드 스팀 키를 즉시 발급해 드립니다. (방송 허용)',
+      20,
+      6,
+      JSON.stringify([{ applicant: 'IndieGamerTV', channelUrl: 'https://chzzk.naver.com/', note: '주말 방송에서 보스러시 리뷰 예정입니다!', created_at: '2026-12-09' }])
+    );
+  }
+} catch {}
+
+// Wave 8 Feature 1: Project Hub (Auto-grouped by series_title)
+app.get('/api/projects', (_req, res) => {
+  const rows = db.prepare(`
+    SELECT d.*, u.username as author, u.engine as author_engine
+    FROM devlogs d
+    JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) != ''
+    ORDER BY d.id DESC
+  `).all() as any[];
+
+  const map = new Map<string, any>();
+  for (const row of rows) {
+    const title = String(row.series_title).trim();
+    if (!title) continue;
+    let parsedTags: string[] = [];
+    try { parsedTags = JSON.parse(row.tags || '[]'); } catch {}
+    const existing = map.get(title);
+    if (!existing) {
+      map.set(title, {
+        title,
+        author: row.author,
+        engine: row.author_engine || 'Unity',
+        cover_image: row.image_url || null,
+        latest_progress: Number(row.progress_pct || 0),
+        post_count: 1,
+        total_likes: Number(row.likes || 0),
+        steam_app_id: row.steam_app_id || null,
+        demo_url: row.demo_url || null,
+        tags: parsedTags.slice(0, 5),
+        updated_at: row.created_at,
+        latest_devlog_id: String(row.id),
+      });
+    } else {
+      existing.post_count += 1;
+      existing.total_likes += Number(row.likes || 0);
+      if (!existing.cover_image && row.image_url) existing.cover_image = row.image_url;
+      if (!existing.steam_app_id && row.steam_app_id) existing.steam_app_id = row.steam_app_id;
+      if (!existing.demo_url && row.demo_url) existing.demo_url = row.demo_url;
+      if (Number(row.progress_pct || 0) > existing.latest_progress) {
+        existing.latest_progress = Number(row.progress_pct || 0);
+      }
+    }
+  }
+
+  const projects = Array.from(map.values()).map((proj) => {
+    const gb = db.prepare('SELECT COUNT(*) as c FROM project_guestbook WHERE project_title = ?').get(proj.title) as any;
+    return { ...proj, guestbook_count: Number(gb?.c || 0) };
+  });
+  res.json(projects);
+});
+
+app.get('/api/projects/:title', (req, res) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  if (!title) return res.status(400).json({ error: 'Project title required' });
+
+  const devlogs = db.prepare(`
+    SELECT d.*, u.username as author,
+      (SELECT COUNT(*) FROM comments c WHERE c.devlog_id = d.id) as comment_count
+    FROM devlogs d
+    JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ?
+    ORDER BY d.id DESC
+  `).all(title) as any[];
+
+  if (devlogs.length === 0) return res.status(404).json({ error: 'Project not found' });
+
+  const formattedLogs = devlogs.map((d) => {
+    let tags: string[] = [];
+    try { tags = JSON.parse(d.tags || '[]'); } catch {}
+    return { ...d, id: String(d.id), tags };
+  });
+
+  const ids = devlogs.map((d) => Number(d.id));
+  const placeholders = ids.map(() => '?').join(',');
+  const issueRow = db.prepare(
+    `SELECT COUNT(*) as total, SUM(CASE WHEN status = 'fixed' THEN 1 ELSE 0 END) as fixed FROM qa_issues WHERE devlog_id IN (${placeholders})`
+  ).get(...ids) as any;
+
+  const guestbook = db.prepare(
+    'SELECT * FROM project_guestbook WHERE project_title = ? ORDER BY id DESC LIMIT 40'
+  ).all(title).map((g: any) => ({ ...g, id: String(g.id) }));
+
+  const first = formattedLogs[0];
+  const project = {
+    title,
+    author: first.author,
+    cover_image: formattedLogs.find((d) => d.image_url)?.image_url || null,
+    latest_progress: Math.max(...formattedLogs.map((d) => Number(d.progress_pct || 0))),
+    post_count: formattedLogs.length,
+    total_likes: formattedLogs.reduce((acc, d) => acc + Number(d.likes || 0), 0),
+    steam_app_id: formattedLogs.find((d) => d.steam_app_id)?.steam_app_id || null,
+    demo_url: formattedLogs.find((d) => d.demo_url)?.demo_url || null,
+    tags: Array.from(new Set(formattedLogs.flatMap((d) => d.tags || []))).slice(0, 6),
+    updated_at: first.created_at,
+  };
+
+  res.json({
+    project,
+    devlogs: formattedLogs,
+    guestbook,
+    issue_stats: { total: Number(issueRow?.total || 0), fixed: Number(issueRow?.fixed || 0) },
+  });
+});
+
+app.post('/api/projects/:title/guestbook', (req, res) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  const message = String(req.body?.message || '').trim().slice(0, 300);
+  const author = String(req.body?.author || 'Creator').trim().slice(0, 40) || 'Creator';
+  if (!title || !message) return res.status(400).json({ error: 'message required' });
+
+  db.prepare('INSERT INTO project_guestbook (project_title, author, message) VALUES (?, ?, ?)').run(title, author, message);
+  try {
+    const ownerRow: any = db.prepare('SELECT user_id, id FROM devlogs WHERE TRIM(COALESCE(series_title, \'\')) = ? ORDER BY id DESC LIMIT 1').get(title);
+    if (ownerRow?.user_id) {
+      createNotification(ownerRow.user_id, 0, 'project_guestbook', `🎮 [${title}] 프로젝트 방명록에 @${author}님이 응원을 남겼습니다!`, 'devlog', Number(ownerRow.id));
+    }
+  } catch {}
+
+  const guestbook = db.prepare('SELECT * FROM project_guestbook WHERE project_title = ? ORDER BY id DESC LIMIT 40').all(title)
+    .map((g: any) => ({ ...g, id: String(g.id) }));
+  res.status(201).json(guestbook);
+});
+
+// Wave 8 Feature 2: GitHub Commits Proxy & Dev Streak Heatmap
+app.get('/api/github/commits', async (req, res) => {
+  const rawRepo = String(req.query?.repo || '').trim();
+  const normalized = rawRepo
+    .replace(/^https?:\/\/github\.com\//i, '')
+    .replace(/\.git$/i, '')
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .slice(0, 2)
+    .join('/');
+
+  if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(normalized)) {
+    return res.status(400).json({ error: 'GitHub 저장소를 owner/repo 또는 https://github.com/owner/repo 형식으로 입력해 주세요.' });
+  }
+
+  try {
+    const ghRes = await axios.get(`https://api.github.com/repos/${normalized}/commits?per_page=8`, {
+      headers: {
+        'User-Agent': 'DevGround-Platform',
+        Accept: 'application/vnd.github+json',
+      },
+      timeout: 8000,
+    });
+    const commits = Array.isArray(ghRes.data)
+      ? ghRes.data.map((c: any) => ({
+          sha: String(c.sha || '').slice(0, 7),
+          message: String(c.commit?.message || '').split('\n')[0].trim(),
+          author: String(c.commit?.author?.name || c.author?.login || 'dev'),
+          date: String(c.commit?.author?.date || ''),
+          url: String(c.html_url || ''),
+        }))
+      : [];
+    res.json({ repo: normalized, commits });
+  } catch (err: any) {
+    const status = err?.response?.status || 502;
+    res.status(status === 404 ? 404 : 502).json({
+      error: status === 404
+        ? `저장소(${normalized})를 찾을 수 없거나 비공개(Private) 상태입니다.`
+        : 'GitHub 커밋 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    });
+  }
+});
+
+app.get('/api/users/:username/streak', (req, res) => {
+  const username = String(req.params.username || '').trim();
+  const user: any = db.prepare('SELECT id, username FROM users WHERE username = ?').get(username);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  const countMap = new Map<string, number>();
+  const addDay = (rawDate: any) => {
+    const key = String(rawDate || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+      countMap.set(key, (countMap.get(key) || 0) + 1);
+    }
+  };
+
+  (db.prepare("SELECT date(created_at) as d FROM devlogs WHERE user_id = ? AND created_at >= date('now', '-90 days')").all(user.id) as any[]).forEach((r) => addDay(r.d));
+  (db.prepare("SELECT date(created_at) as d FROM assets WHERE user_id = ? AND created_at >= date('now', '-90 days')").all(user.id) as any[]).forEach((r) => addDay(r.d));
+  (db.prepare("SELECT date(created_at) as d FROM comments WHERE user_id = ? AND created_at >= date('now', '-90 days')").all(user.id) as any[]).forEach((r) => addDay(r.d));
+
+  const days: Array<{ date: string; count: number }> = [];
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  for (let i = 83; i >= 0; i--) {
+    const d = new Date(today.getTime() - i * 86400000);
+    const iso = d.toISOString().slice(0, 10);
+    days.push({ date: iso, count: countMap.get(iso) || 0 });
+  }
+
+  let currentStreak = 0;
+  for (let i = days.length - 1; i >= 0; i--) {
+    if (days[i].count > 0) currentStreak += 1;
+    else if (i === days.length - 1) continue; // Allow today not yet posted if yesterday active
+    else break;
+  }
+
+  let longestStreak = 0;
+  let running = 0;
+  let totalActiveDays = 0;
+  let totalContributions = 0;
+  for (const day of days) {
+    totalContributions += day.count;
+    if (day.count > 0) {
+      totalActiveDays += 1;
+      running += 1;
+      if (running > longestStreak) longestStreak = running;
+    } else {
+      running = 0;
+    }
+  }
+
+  res.json({
+    username: user.username,
+    currentStreak,
+    longestStreak,
+    totalActiveDays,
+    totalContributions,
+    days,
+  });
+});
+
+// Wave 8 Feature 3: QA Issue Board (Playtest Bug & Balance Tracker)
+const getDevlogIssuesPayload = (devlogId: number) => {
+  const issues = db.prepare('SELECT * FROM qa_issues WHERE devlog_id = ? ORDER BY id DESC').all(devlogId)
+    .map((r: any) => ({ ...r, id: String(r.id), devlog_id: String(r.devlog_id) }));
+  const hunterMap = new Map<string, number>();
+  for (const it of issues) {
+    if (it.status === 'fixed' || it.status === 'in_progress') {
+      hunterMap.set(it.reporter, (hunterMap.get(it.reporter) || 0) + 1);
+    }
+  }
+  const qaHunters = Array.from(hunterMap.entries()).map(([reporter, count]) => ({ reporter, count }));
+  return { issues, qaHunters };
+};
+
+app.get('/api/devlogs/:id/issues', (req, res) => {
+  const devlogId = Number(req.params.id);
+  if (!Number.isFinite(devlogId)) return res.status(400).json({ error: 'Invalid devlog ID' });
+  res.json(getDevlogIssuesPayload(devlogId));
+});
+
+app.post('/api/devlogs/:id/issues', (req, res) => {
+  const devlogId = Number(req.params.id);
+  const devlog: any = db.prepare('SELECT id, user_id, title FROM devlogs WHERE id = ?').get(devlogId);
+  if (!devlog) return res.status(404).json({ error: 'DevLog not found' });
+
+  const category = String(req.body?.category || '🐛 버그').trim().slice(0, 24);
+  const title = String(req.body?.title || '').trim().slice(0, 120);
+  const detail = String(req.body?.detail || '').trim().slice(0, 500);
+  const reporter = String(req.body?.reporter || 'Tester').trim().slice(0, 40) || 'Tester';
+  if (!title) return res.status(400).json({ error: '제보 제목을 입력해 주세요.' });
+
+  const info = db.prepare(
+    "INSERT INTO qa_issues (devlog_id, reporter, category, title, detail, status) VALUES (?, ?, ?, ?, ?, 'open')"
+  ).run(devlogId, reporter, category, title, detail);
+
+  try {
+    createNotification(
+      devlog.user_id,
+      0,
+      'qa_issue',
+      `🐛 [${devlog.title}]에 @${reporter}님이 새 QA 티켓(${category})을 등록했습니다: ${title}`,
+      'devlog',
+      devlogId
+    );
+  } catch {}
+
+  const payload = getDevlogIssuesPayload(devlogId);
+  const created = payload.issues.find((x: any) => Number(x.id) === Number(info.lastInsertRowid)) || payload.issues[0];
+  res.status(201).json({ issue: created, ...payload });
+});
+
+app.patch('/api/devlogs/:id/issues/:issueId', (req, res) => {
+  const devlogId = Number(req.params.id);
+  const issueId = Number(req.params.issueId);
+  const status = String(req.body?.status || '').trim();
+  if (!['open', 'in_progress', 'fixed'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid status (open | in_progress | fixed)' });
+  }
+  const existing: any = db.prepare('SELECT * FROM qa_issues WHERE id = ? AND devlog_id = ?').get(issueId, devlogId);
+  if (!existing) return res.status(404).json({ error: 'Issue not found' });
+
+  db.prepare('UPDATE qa_issues SET status = ? WHERE id = ?').run(status, issueId);
+
+  if (status === 'fixed') {
+    try {
+      const reporterUser: any = db.prepare('SELECT id FROM users WHERE username = ?').get(existing.reporter);
+      if (reporterUser) {
+        createNotification(
+          reporterUser.id,
+          0,
+          'qa_fixed',
+          `✅ 제보하신 QA 티켓 [${existing.title}]이 패치 완료 처리되었습니다! (크레딧 후보 등재)`,
+          'devlog',
+          devlogId
+        );
+      }
+    } catch {}
+  }
+
+  const payload = getDevlogIssuesPayload(devlogId);
+  const updated = payload.issues.find((x: any) => Number(x.id) === issueId);
+  res.json({ issue: updated, ...payload });
+});
+
+// Wave 8 Feature 4: Steam Bundle / Cross-Promo & Creator Key Drop Board
+const formatPromo = (row: any) => {
+  let requests: Array<{ applicant: string; channelUrl?: string; note?: string; created_at?: string }> = [];
+  try { requests = JSON.parse(row.requests_json || '[]'); } catch {}
+  return {
+    id: String(row.id),
+    type: row.type,
+    title: row.title,
+    game_name: row.game_name,
+    steam_app_id: row.steam_app_id || null,
+    author: row.author,
+    description: row.description || '',
+    keys_total: Number(row.keys_total || 0),
+    keys_claimed: Number(row.keys_claimed || 0),
+    requests,
+    created_at: row.created_at,
+  };
+};
+
+app.get('/api/promos', (req, res) => {
+  const type = String(req.query?.type || '').trim();
+  const rows = type && ['bundle', 'swap', 'keydrop'].includes(type)
+    ? (db.prepare('SELECT * FROM promo_listings WHERE type = ? ORDER BY id DESC LIMIT 40').all(type) as any[])
+    : (db.prepare('SELECT * FROM promo_listings ORDER BY id DESC LIMIT 40').all() as any[]);
+  res.json(rows.map(formatPromo));
+});
+
+app.post('/api/promos', (req, res) => {
+  const type = String(req.body?.type || 'bundle').trim();
+  const title = String(req.body?.title || '').trim().slice(0, 120);
+  const gameName = String(req.body?.game_name || '').trim().slice(0, 80);
+  const steamAppId = String(req.body?.steam_app_id || '').replace(/[^0-9]/g, '').slice(0, 20);
+  const author = String(req.body?.author || 'IndieDev').trim().slice(0, 40) || 'IndieDev';
+  const description = String(req.body?.description || '').trim().slice(0, 400);
+  const keysTotal = type === 'keydrop' ? Math.max(1, Math.min(500, Number(req.body?.keys_total || 10))) : 0;
+
+  if (!['bundle', 'swap', 'keydrop'].includes(type) || !title || !gameName) {
+    return res.status(400).json({ error: '유형, 제목, 게임 이름을 모두 입력해 주세요.' });
+  }
+
+  db.prepare(
+    'INSERT INTO promo_listings (type, title, game_name, steam_app_id, author, description, keys_total, keys_claimed, requests_json) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)'
+  ).run(type, title, gameName, steamAppId || null, author, description, keysTotal, '[]');
+
+  const rows = db.prepare('SELECT * FROM promo_listings ORDER BY id DESC LIMIT 40').all() as any[];
+  res.status(201).json(rows.map(formatPromo));
+});
+
+app.post('/api/promos/:id/apply', (req, res) => {
+  const promoId = Number(req.params.id);
+  const row: any = db.prepare('SELECT * FROM promo_listings WHERE id = ?').get(promoId);
+  if (!row) return res.status(404).json({ error: 'Promo listing not found' });
+
+  const applicant = String(req.body?.applicant || 'Creator').trim().slice(0, 40) || 'Creator';
+  const channelUrl = String(req.body?.channelUrl || '').trim().slice(0, 200);
+  const note = String(req.body?.note || '').trim().slice(0, 240);
+
+  let requests: any[] = [];
+  try { requests = JSON.parse(row.requests_json || '[]'); } catch {}
+
+  let nextKeysClaimed = Number(row.keys_claimed || 0);
+  if (row.type === 'keydrop') {
+    if (nextKeysClaimed >= Number(row.keys_total || 0)) {
+      return res.status(400).json({ error: '준비된 베타/리뷰 키가 모두 소진되었습니다.' });
+    }
+    nextKeysClaimed += 1;
+  }
+
+  requests.push({
+    applicant,
+    channelUrl,
+    note,
+    created_at: new Date().toISOString().slice(0, 10),
+  });
+
+  db.prepare('UPDATE promo_listings SET requests_json = ?, keys_claimed = ? WHERE id = ?').run(
+    JSON.stringify(requests),
+    nextKeysClaimed,
+    promoId
+  );
+
+  try {
+    const ownerUser: any = db.prepare('SELECT id FROM users WHERE username = ?').get(row.author);
+    if (ownerUser) {
+      createNotification(
+        ownerUser.id,
+        0,
+        'promo_apply',
+        `📣 @${applicant}님이 [${row.title}]에 참여/키 신청을 보냈습니다!`,
+        'devlog',
+        1
+      );
+    }
+  } catch {}
+
+  const updated = db.prepare('SELECT * FROM promo_listings WHERE id = ?').get(promoId);
+  res.json({ ok: true, promo: formatPromo(updated) });
+});
+
+// Wave 8 Feature 5: Asset Forge Jam Starter Pack ZIP Download (includes CREDITS.txt & IMPORT_GUIDE.md)
+app.post('/api/assets/pack', (req, res) => {
+  const rawIds = Array.isArray(req.body?.assetIds) ? req.body.assetIds : [];
+  const ids = rawIds.map((id: any) => Number(id)).filter((n: number) => Number.isFinite(n)).slice(0, 20);
+  if (ids.length === 0) return res.status(400).json({ error: '팩에 담은 에셋을 1개 이상 선택해 주세요.' });
+
+  const engine = ['Unity', 'Godot', 'Unreal'].includes(String(req.body?.engine || ''))
+    ? String(req.body.engine)
+    : 'Unity';
+
+  const placeholders = ids.map(() => '?').join(',');
+  const rows = db.prepare(`
+    SELECT a.*, u.username as author
+    FROM assets a
+    JOIN users u ON a.user_id = u.id
+    WHERE a.id IN (${placeholders})
+  `).all(...ids) as any[];
+
+  if (rows.length === 0) return res.status(404).json({ error: 'Selected assets not found' });
+
+  const entries: Array<{ name: string; data: Buffer | string }> = [];
+  const creditLines: string[] = [
+    '============================================================',
+    '  DevGround Asset Forge — Jam Starter Pack CREDITS.txt',
+    `  Generated At : ${new Date().toISOString()}`,
+    `  Target Engine: ${engine}`,
+    `  Total Assets : ${rows.length}`,
+    '============================================================',
+    '',
+  ];
+
+  rows.forEach((asset, idx) => {
+    const lic = asset.license || 'CC0';
+    creditLines.push(`${idx + 1}. ${asset.title}`);
+    creditLines.push(`   - Creator  : @${asset.author}`);
+    creditLines.push(`   - Category : ${asset.category}`);
+    creditLines.push(`   - License  : ${lic}`);
+    if (asset.file_url) creditLines.push(`   - File URL : ${asset.file_url}`);
+    if (asset.description) creditLines.push(`   - Note     : ${String(asset.description).replace(/\r?\n/g, ' ')}`);
+    creditLines.push('');
+
+    const safeSlug = String(asset.title || `asset_${asset.id}`)
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 32) || `asset_${asset.id}`;
+
+    if (asset.code_snippet) {
+      const ext = engine === 'Godot' ? 'gd' : engine === 'Unreal' ? 'cpp' : 'cs';
+      entries.push({
+        name: `scripts/${asset.id}_${safeSlug}.${ext}`,
+        data: String(asset.code_snippet),
+      });
+    }
+
+    const fileUrl = String(asset.file_url || '').trim();
+    const uploadMatch = fileUrl.match(/\/uploads\/([^/?#]+)$/);
+    if (uploadMatch) {
+      const safeFile = path.basename(uploadMatch[1]);
+      const absPath = path.join(UPLOAD_DIR, safeFile);
+      if (fs.existsSync(absPath)) {
+        try {
+          const buf = fs.readFileSync(absPath);
+          entries.push({ name: `files/${safeFile}`, data: buf });
+        } catch {}
+      }
+    }
+  });
+
+  const importGuide = [
+    `# DevGround Jam Starter Pack (${engine})`,
+    '',
+    '1. `CREDITS.txt` 파일을 게임 프로젝트 루트 또는 크레딧 화면에 포함해 주세요.',
+    '   - `CC0` 에셋은 출처 표기 없이 상업적 이용이 가능합니다.',
+    '   - `CC-BY` 에셋은 `CREDITS.txt`의 제작자 닉네임을 게임 크레딧에 표기해 주세요.',
+    engine === 'Unity'
+      ? '2. Unity: `scripts/*.cs`를 `Assets/Scripts/DevGround/`에 넣고, 2D 스프라이트는 Filter Mode = Point(No Filter), Compression = None으로 설정하세요.'
+      : engine === 'Godot'
+        ? '2. Godot 4: `scripts/*.gd`를 `res://scripts/`에 넣고, 도트 텍스처는 Project Settings -> Rendering -> Textures -> Default Texture Filter를 Nearest로 설정하세요.'
+        : '2. Unreal Engine 5: 에셋 파일(.glb/.wav 등)을 Content Browser로 드래그 앤 드롭하여 임포트하세요.',
+  ].join('\n');
+
+  entries.unshift({ name: 'CREDITS.txt', data: creditLines.join('\n') });
+  entries.splice(1, 0, { name: 'IMPORT_GUIDE.md', data: importGuide });
+
+  const zipBuf = createZipBuffer(entries);
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', 'attachment; filename="devground-starter-pack.zip"');
+  res.setHeader('Content-Length', String(zipBuf.length));
+  res.send(zipBuf);
 });
 
 

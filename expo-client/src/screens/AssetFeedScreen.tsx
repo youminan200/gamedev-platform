@@ -115,6 +115,10 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploadingAssetFile, setIsUploadingAssetFile] = useState(false);
   const [assetUploadError, setAssetUploadError] = useState<string | null>(null);
+  const [packIds, setPackIds] = useState<string[]>([]);
+  const [packEngine, setPackEngine] = useState<'Unity' | 'Godot' | 'Unreal'>('Unity');
+  const [downloadingPack, setDownloadingPack] = useState(false);
+  const [packStatusMsg, setPackStatusMsg] = useState<string | null>(null);
 
   // Wave 2 Feature 2 + Wave 5: Sprite Sheet Live Animation Previewer, Onion Skin, FPS Slider & BG Switcher
   const [animPlayingMap, setAnimPlayingMap] = useState<Record<string, boolean>>({});
@@ -763,18 +767,41 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
             </TouchableOpacity>
           )}
 
-          <View style={[styles.cardFooter, { marginTop: 'auto' }]}>
+          <View style={[styles.cardFooter, { marginTop: 'auto', flexWrap: 'wrap', gap: 6 }]}>
             <Text numberOfLines={1} style={styles.authorText}>@{item.author} • DL {item.downloads ?? 0}</Text>
-            <TouchableOpacity
-              onPress={(e: any) => {
-                e?.stopPropagation?.();
-                handleQuickLike(item.id);
-              }}
-            >
-              <Text style={[styles.likesText, item.is_liked && { color: Theme.colors.primary }]}>
-                ♥ {item.likes || 0}
-              </Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <TouchableOpacity
+                onPress={(e: any) => {
+                  e?.stopPropagation?.();
+                  const sid = String(item.id);
+                  setPackIds((prev) =>
+                    prev.includes(sid) ? prev.filter((x) => x !== sid) : [...prev, sid]
+                  );
+                }}
+                style={{
+                  paddingHorizontal: 6,
+                  paddingVertical: 2.5,
+                  borderRadius: 4,
+                  borderWidth: 1,
+                  borderColor: packIds.includes(String(item.id)) ? '#22C55E' : '#00E5FF',
+                  backgroundColor: packIds.includes(String(item.id)) ? 'rgba(34, 197, 94, 0.18)' : 'rgba(0, 229, 255, 0.12)',
+                }}
+              >
+                <Text style={{ fontSize: 9.5, fontWeight: '900', color: packIds.includes(String(item.id)) ? '#22C55E' : '#00E5FF', fontFamily: 'monospace' }}>
+                  {packIds.includes(String(item.id)) ? '✓ 팩 담김' : '+ 팩 담기'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={(e: any) => {
+                  e?.stopPropagation?.();
+                  handleQuickLike(item.id);
+                }}
+              >
+                <Text style={[styles.likesText, item.is_liked && { color: Theme.colors.primary }]}>
+                  ♥ {item.likes || 0}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </NeumorphView>
       </TouchableOpacity>
@@ -899,6 +926,89 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
         onRefresh={fetchAssets}
         refreshing={loading}
       />
+
+      {/* 🎒 Wave 8 Feature 5: Jam Starter Pack ZIP Sticky Bar */}
+      {packIds.length > 0 && (
+        <View
+          style={{
+            position: 'absolute',
+            left: 14,
+            right: 14,
+            bottom: 14,
+            backgroundColor: Theme.isDark ? '#111827' : '#0F172A',
+            borderWidth: 1.5,
+            borderColor: '#00E5FF',
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            zIndex: 50,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+              🎒 잼 스타터 팩 ({packIds.length}개 선택)
+            </Text>
+            {(['Unity', 'Godot', 'Unreal'] as const).map((eng) => (
+              <TouchableOpacity
+                key={eng}
+                onPress={() => setPackEngine(eng)}
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 5,
+                  borderWidth: 1,
+                  borderColor: packEngine === eng ? '#22C55E' : '#334155',
+                  backgroundColor: packEngine === eng ? 'rgba(34, 197, 94, 0.2)' : '#1E293B',
+                }}
+              >
+                <Text style={{ fontSize: 10.5, fontWeight: '800', color: packEngine === eng ? '#4ADE80' : '#CBD5E1' }}>
+                  {eng}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            {packStatusMsg ? (
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#4ADE80' }}>{packStatusMsg}</Text>
+            ) : null}
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity
+              disabled={downloadingPack}
+              onPress={async () => {
+                setDownloadingPack(true);
+                setPackStatusMsg(null);
+                try {
+                  const res = await ApiClient.downloadAssetPack(packIds, packEngine);
+                  setPackStatusMsg(`✅ ${res.filename} 다운로드 완료 (CREDITS.txt 포함)`);
+                } catch (e: any) {
+                  setPackStatusMsg(e?.message || 'ZIP 생성 실패');
+                } finally {
+                  setDownloadingPack(false);
+                }
+              }}
+              style={{ backgroundColor: '#22C55E', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 7 }}
+            >
+              <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                {downloadingPack ? '⏳ ZIP 패키징 중...' : '📦 ZIP + CREDITS.txt 다운로드'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                setPackIds([]);
+                setPackStatusMsg(null);
+              }}
+              style={{ backgroundColor: '#1E293B', borderWidth: 1, borderColor: '#475569', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 7 }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#E2E8F0' }}>비우기</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Pixel Studio Modal */}
       <Modal visible={pixelModalVisible} animationType="fade" transparent onRequestClose={() => { setPixelModalVisible(false); setRemixTarget(null); }}>

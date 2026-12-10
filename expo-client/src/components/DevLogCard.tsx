@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image, Linking, Modal, Platfo
 import { DevLog } from '../models/DevLog';
 import { Theme } from '../theme';
 import { NeumorphView } from './NeumorphView';
+import { QaIssueBoard } from './QaIssueBoard';
 import { ApiClient } from '../api/ApiClient';
 import { formatRelativeTime } from '../utils/time';
 
@@ -17,6 +18,7 @@ interface DevLogCardProps {
   compactSquare?: boolean;
   isFollowingAuthor?: boolean;
   onToggleFollowAuthor?: (author: string) => void;
+  onSeriesClick?: (seriesTitle: string) => void;
 }
 
 const isLikelyRenderableImageUrl = (raw?: string | null): boolean => {
@@ -48,6 +50,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
   compactSquare = false,
   isFollowingAuthor = false,
   onToggleFollowAuthor,
+  onSeriesClick,
 }) => {
   const [votesA, setVotesA] = useState<number>(Number(devLog.poll_votes_a || 0));
   const [votesB, setVotesB] = useState<number>(Number(devLog.poll_votes_b || 0));
@@ -58,6 +61,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
   const [wishlistClicks, setWishlistClicks] = useState<number>(Number(devLog.wishlist_clicks || 0));
   const [demoModalOpen, setDemoModalOpen] = useState<boolean>(false);
   const [demoElapsedSec, setDemoElapsedSec] = useState<number>(0);
+  const [demoQaOpen, setDemoQaOpen] = useState<boolean>(false);
   const [demoPlays, setDemoPlays] = useState<number>(Number(devLog.demo_plays || 0));
   const [demoPlaySeconds, setDemoPlaySeconds] = useState<number>(Number(devLog.demo_play_seconds || 0));
 
@@ -143,11 +147,19 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
               </View>
             )}
             {devLog.series_title ? (
-              <View style={{ backgroundColor: 'rgba(168, 85, 247, 0.18)', borderWidth: 1, borderColor: '#A855F7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+              <TouchableOpacity
+                onPress={(e: any) => {
+                  if (onSeriesClick && devLog.series_title) {
+                    e?.stopPropagation?.();
+                    onSeriesClick(devLog.series_title);
+                  }
+                }}
+                style={{ backgroundColor: 'rgba(168, 85, 247, 0.18)', borderWidth: 1, borderColor: '#A855F7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}
+              >
                 <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: '800', color: Theme.isDark ? '#E9D5FF' : '#7E22CE' }}>
-                  📚 {devLog.series_title}
+                  📚 {devLog.series_title} ↗
                 </Text>
-              </View>
+              </TouchableOpacity>
             ) : null}
           </View>
 
@@ -541,6 +553,21 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
                     </Text>
                   </View>
                   <TouchableOpacity
+                    onPress={() => setDemoQaOpen((v) => !v)}
+                    style={{
+                      backgroundColor: demoQaOpen ? '#00E5FF' : '#1E2634',
+                      borderWidth: 1,
+                      borderColor: '#00E5FF',
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 6,
+                    }}
+                  >
+                    <Text style={{ color: demoQaOpen ? '#0B0F16' : '#00E5FF', fontSize: 11, fontWeight: '900', fontFamily: 'monospace' }}>
+                      {demoQaOpen ? '🎮 데모로 돌아가기' : '🐛 버그/피드백 제보'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
                     onPress={() => Linking.openURL(devLog.demo_url!).catch(() => {})}
                     style={{ backgroundColor: '#1E2634', borderWidth: 1, borderColor: '#273244', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}
                   >
@@ -554,7 +581,16 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
                   </TouchableOpacity>
                 </View>
               </View>
-              {React.createElement('iframe', {
+              {demoQaOpen ? (
+                <View style={{ flex: 1, padding: 14, backgroundColor: Theme.colors.background }}>
+                  <QaIssueBoard
+                    devlogId={devLog.id}
+                    devlogAuthor={devLog.author}
+                    currentUsername={ApiClient.getUsername()}
+                    compact
+                  />
+                </View>
+              ) : React.createElement('iframe', {
                 src: devLog.demo_url,
                 allow: 'autoplay; fullscreen; gamepad',
                 style: { width: '100%', height: '100%', border: 'none', backgroundColor: '#0B0F16' },
