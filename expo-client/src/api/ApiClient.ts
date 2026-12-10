@@ -317,6 +317,38 @@ export const ApiClient = {
     return response.json();
   },
 
+  pickAndUploadAssetFile: async (): Promise<{ url: string; filename: string } | null> => {
+    if (typeof document === 'undefined') return null;
+    return new Promise((resolve, reject) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.glb,.obj,.wav,.ogg,.mp3,.cs,.gd,.png,.jpg,.jpeg,.webp,.zip';
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return resolve(null);
+        if (file.size > 10 * 1024 * 1024) return reject(new Error('파일 크기는 최대 10MB까지 업로드 가능합니다.'));
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const response = await fetch(`${BASE_URL}/upload-asset`, {
+              method: 'POST',
+              headers: ApiClient.getHeaders(),
+              body: JSON.stringify({ data: reader.result, filename: file.name }),
+            });
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok) return reject(new Error(body.error || '에셋 파일 업로드 실패'));
+            resolve({ url: body.url, filename: body.filename });
+          } catch (err) {
+            reject(err);
+          }
+        };
+        reader.onerror = () => reject(new Error('파일 읽기 오류'));
+        reader.readAsDataURL(file);
+      };
+      input.click();
+    });
+  },
+
   deleteAsset: async (id: string): Promise<any> => {
     const response = await fetch(`${BASE_URL}/assets/${id}`, {
       method: 'DELETE',
@@ -992,6 +1024,62 @@ export const ApiClient = {
     if (!response.ok) {
       throw new Error(body?.error || '투표 처리 실패');
     }
+    return body;
+  },
+
+  getJamSquads: async (): Promise<any[]> => {
+    try {
+      const response = await fetchWithRetry(`${BASE_URL}/jams/squads`, { method: 'GET' }, 1, 12000);
+      if (!response.ok) return [];
+      return await response.json();
+    } catch {
+      return [];
+    }
+  },
+
+  createJamSquad: async (data: { title: string; engine: string; leader: string; description?: string }): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/jams/squads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body?.error || '스쿼드 등록 실패');
+    }
+    return await response.json();
+  },
+
+  joinJamSquad: async (squadId: string, role: string, applicant: string): Promise<{ ok: boolean; squad?: any }> => {
+    const response = await fetch(`${BASE_URL}/jams/squads/${encodeURIComponent(squadId)}/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role, applicant }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '슬롯 합류 실패');
+    return body;
+  },
+
+  getFollowing: async (): Promise<string[]> => {
+    if (!authToken) return [];
+    try {
+      const response = await fetch(`${BASE_URL}/follows`, { headers: ApiClient.getHeaders() });
+      if (!response.ok) return [];
+      const data = await response.json();
+      return Array.isArray(data?.following) ? data.following : [];
+    } catch {
+      return [];
+    }
+  },
+
+  toggleFollow: async (targetUsername: string): Promise<{ following: boolean; followingList: string[]; followerCount: number }> => {
+    const response = await fetch(`${BASE_URL}/follows/${encodeURIComponent(targetUsername)}`, {
+      method: 'POST',
+      headers: ApiClient.getHeaders(),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '팔로우 처리 실패 (로그인 필요)');
     return body;
   },
 };

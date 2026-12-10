@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, TextInput, Modal, ScrollView, Linking, Image, Platform } from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, TextInput, Modal, ScrollView, Linking, Image, Platform, useWindowDimensions } from 'react-native';
 import { DevLog } from '../models/DevLog';
 import { ApiClient } from '../api/ApiClient';
 import { Theme } from '../theme';
@@ -22,11 +22,19 @@ interface Props {
 }
 
 export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, onOpenPostingWithDraft, onOpenAssetHub, username, onAuthClick, onAssetNotificationClick }) => {
+  const { width: windowWidth } = useWindowDimensions();
   const [logs, setLogs] = useState<DevLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'bookmarked'>('latest');
+  const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'bookmarked' | 'following'>('latest');
+  const [feedViewMode, setFeedViewMode] = useState<'square' | 'wide'>('square');
+  const [followingUsers, setFollowingUsers] = useState<string[]>([]);
+  const [jamSquads, setJamSquads] = useState<any[]>([]);
+  const [squadTitle, setSquadTitle] = useState('');
+  const [squadEngine, setSquadEngine] = useState('Unity 6');
+  const [squadSubmitting, setSquadSubmitting] = useState(false);
+  const [joiningSquadKey, setJoiningSquadKey] = useState<string | null>(null);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => ApiClient.getBookmarks('devlog'));
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -667,6 +675,9 @@ public class EnemyFollowOptimized : MonoBehaviour
     ApiClient.getShoutbox().then(setShouts).catch(() => {});
     ApiClient.getSteamUpcomingGames().then(setSteamUpcoming).catch(() => {});
     ApiClient.getHealthInfo().then(setServerHealth).catch(() => {});
+    ApiClient.getJamSquads().then((list) => {
+      if (Array.isArray(list)) setJamSquads(list);
+    }).catch(() => {});
     const voterKey = ApiClient.getClientVoterKey();
     ApiClient.getJamEntries(voterKey).then((list) => {
       if (Array.isArray(list) && list.length > 0) {
@@ -681,6 +692,14 @@ public class EnemyFollowOptimized : MonoBehaviour
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (username && ApiClient.getToken()) {
+      ApiClient.getFollowing().then(setFollowingUsers).catch(() => {});
+    } else {
+      setFollowingUsers([]);
+    }
+  }, [username]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof EventSource === 'undefined') return;
@@ -898,11 +917,29 @@ public class EnemyFollowOptimized : MonoBehaviour
     setBookmarkedIds(ApiClient.getBookmarks('devlog'));
   };
 
+  const handleToggleFollowAuthor = async (author: string) => {
+    if (!username || !ApiClient.getToken()) {
+      onAuthClick?.();
+      return;
+    }
+    if (author === username) return;
+    try {
+      const res = await ApiClient.toggleFollow(author);
+      setFollowingUsers((prev) =>
+        res.following
+          ? (prev.includes(author) ? prev : [...prev, author])
+          : prev.filter((u) => u !== author)
+      );
+    } catch {}
+  };
+
   const blockedList = ApiClient.getBlockedUsers();
   const visibleLogs = logs.filter((item) => !blockedList.includes(item.author));
   const filteredLogs = sortBy === 'bookmarked'
     ? visibleLogs.filter((item) => bookmarkedIds.includes(String(item.id)))
-    : visibleLogs;
+    : sortBy === 'following'
+      ? visibleLogs.filter((item) => followingUsers.includes(item.author))
+      : visibleLogs;
 
   const sortedLogs = [...filteredLogs].sort((a, b) => {
     const pinDiff = (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0);
@@ -1268,6 +1305,180 @@ public class EnemyFollowOptimized : MonoBehaviour
                 </View>
               );
             })}
+
+            {/* 🤝 Wave 7 Feature 2: 48H 게임잼 스쿼드 룸 (원클릭 포지션 합류) */}
+            <View
+              style={{
+                backgroundColor: Theme.colors.surface,
+                borderWidth: 1.5,
+                borderColor: '#00E5FF',
+                borderRadius: 12,
+                padding: 16,
+                gap: 12,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <View>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+                    🤝 48H 게임잼 스쿼드 룸 (Squad Finder)
+                  </Text>
+                  <Text style={{ fontSize: 12, color: Theme.colors.textLight, marginTop: 2 }}>
+                    원클릭으로 팀 빈자리([프로그래머 / 도트 / 사운드 / 기획])에 합류하고 팀장에게 즉시 알림을 보내세요.
+                  </Text>
+                </View>
+                <View style={{ backgroundColor: 'rgba(0, 229, 255, 0.14)', borderWidth: 1, borderColor: '#00E5FF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#00E5FF', fontFamily: 'monospace' }}>
+                    LIVE SQUADS: {jamSquads.length}
+                  </Text>
+                </View>
+              </View>
+
+              {/* 스쿼드 생성 빠른 입력 바 */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', backgroundColor: Theme.colors.background, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: Theme.colors.border }}>
+                <TextInput
+                  style={[styles.chatInput, { flex: 1, minWidth: 200 }]}
+                  value={squadTitle}
+                  onChangeText={setSquadTitle}
+                  placeholder="스쿼드/프로젝트 이름 (예: 픽셀 뱀서라이크 48H 팀)"
+                  placeholderTextColor={Theme.colors.textLight}
+                />
+                {['Unity 6', 'Godot 4', 'Unreal 5'].map((eng) => (
+                  <TouchableOpacity
+                    key={eng}
+                    onPress={() => setSquadEngine(eng)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      borderColor: squadEngine === eng ? '#00E5FF' : Theme.colors.border,
+                      backgroundColor: squadEngine === eng ? 'rgba(0, 229, 255, 0.15)' : Theme.colors.pillBg,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: squadEngine === eng ? '#00E5FF' : Theme.colors.textLight }}>
+                      {eng}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+                <TouchableOpacity
+                  onPress={async () => {
+                    if (!username || !ApiClient.getToken()) {
+                      onAuthClick?.();
+                      return;
+                    }
+                    if (!squadTitle.trim() || squadSubmitting) return;
+                    setSquadSubmitting(true);
+                    try {
+                      const created = await ApiClient.createJamSquad({
+                        title: squadTitle.trim(),
+                        engine: squadEngine,
+                        slots: [
+                          { role: '프로그래머', member: username },
+                          { role: '도트/아트', member: null },
+                          { role: '사운드', member: null },
+                          { role: '기획', member: null },
+                        ],
+                      });
+                      setJamSquads((prev) => [created, ...prev]);
+                      setSquadTitle('');
+                    } catch (err: any) {
+                      setJamErrorMsg(err?.message || '스쿼드 생성 실패');
+                    } finally {
+                      setSquadSubmitting(false);
+                    }
+                  }}
+                  style={{ backgroundColor: '#00E5FF', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 6 }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                    {squadSubmitting ? '생성 중...' : '+ 스쿼드 모집 열기'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* 스쿼드 카드 목록 */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                {jamSquads.map((sq: any) => {
+                  let parsedSlots: Array<{ role: string; member: string | null }> = [];
+                  try {
+                    parsedSlots = typeof sq.slots_json === 'string' ? JSON.parse(sq.slots_json) : (sq.slots || []);
+                  } catch {}
+                  return (
+                    <View
+                      key={String(sq.id)}
+                      style={{
+                        flexGrow: 1,
+                        flexBasis: 300,
+                        backgroundColor: Theme.colors.background,
+                        borderWidth: 1,
+                        borderColor: Theme.colors.border,
+                        borderRadius: 10,
+                        padding: 12,
+                        gap: 8,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        <Text style={{ fontSize: 13.5, fontWeight: '900', color: Theme.colors.text, flex: 1 }} numberOfLines={1}>
+                          {sq.title}
+                        </Text>
+                        <View style={{ backgroundColor: 'rgba(168, 85, 247, 0.16)', borderWidth: 1, borderColor: '#A855F7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5 }}>
+                          <Text style={{ fontSize: 10, fontWeight: '800', color: '#C084FC', fontFamily: 'monospace' }}>
+                            {sq.engine || 'Unity 6'}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={{ fontSize: 11, color: Theme.colors.textLight, fontFamily: 'monospace' }}>
+                        팀장 @{sq.leader} • {sq.jam_name || 'DevGround 48H Jam'}
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {parsedSlots.map((slot) => {
+                          const isFilled = Boolean(slot.member);
+                          const joinKey = `${sq.id}:${slot.role}`;
+                          return (
+                            <TouchableOpacity
+                              key={slot.role}
+                              disabled={joiningSquadKey === joinKey}
+                              onPress={async () => {
+                                if (!username || !ApiClient.getToken()) {
+                                  onAuthClick?.();
+                                  return;
+                                }
+                                setJoiningSquadKey(joinKey);
+                                try {
+                                  const res = await ApiClient.joinJamSquad(sq.id, slot.role);
+                                  if (res?.squad) {
+                                    setJamSquads((prev) => prev.map((item) => (String(item.id) === String(sq.id) ? res.squad : item)));
+                                  }
+                                } catch (err: any) {
+                                  setJamErrorMsg(err?.message || '스쿼드 합류 처리 실패');
+                                } finally {
+                                  setJoiningSquadKey(null);
+                                }
+                              }}
+                              style={{
+                                paddingHorizontal: 9,
+                                paddingVertical: 5,
+                                borderRadius: 6,
+                                borderWidth: 1,
+                                borderColor: isFilled ? '#22C55E' : '#F59E0B',
+                                backgroundColor: isFilled ? 'rgba(34, 197, 94, 0.14)' : 'rgba(245, 158, 11, 0.12)',
+                              }}
+                            >
+                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: isFilled ? '#22C55E' : '#FBBF24', fontFamily: 'monospace' }}>
+                                {joiningSquadKey === joinKey
+                                  ? '처리 중...'
+                                  : isFilled
+                                    ? `✓ ${slot.role}: @${slot.member}`
+                                    : `+ [${slot.role}] 지원하기`}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
           </View>
         );
       })()}
@@ -1594,27 +1805,56 @@ public class EnemyFollowOptimized : MonoBehaviour
             })}
           </ScrollView>
 
-          <View style={styles.sortRow}>
-            <TouchableOpacity
-              style={[styles.sortButton, sortBy === 'latest' && styles.activeSortButton]}
-              onPress={() => setSortBy('latest')}
-            >
-              <Text style={[styles.sortButtonText, sortBy === 'latest' && styles.activeSortButtonText]}>최신순</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.sortButton, sortBy === 'popular' && styles.activeSortButton]}
-              onPress={() => setSortBy('popular')}
-            >
-              <Text style={[styles.sortButtonText, sortBy === 'popular' && styles.activeSortButtonText]}>인기순</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.sortButton, sortBy === 'bookmarked' && styles.activeSortButton]}
-              onPress={() => setSortBy('bookmarked')}
-            >
-              <Text style={[styles.sortButtonText, sortBy === 'bookmarked' && styles.activeSortButtonText]}>
-                저장한 글 ({bookmarkedIds.length})
-              </Text>
-            </TouchableOpacity>
+          <View style={[styles.sortRow, { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <TouchableOpacity
+                style={[styles.sortButton, sortBy === 'latest' && styles.activeSortButton]}
+                onPress={() => setSortBy('latest')}
+              >
+                <Text style={[styles.sortButtonText, sortBy === 'latest' && styles.activeSortButtonText]}>최신순</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.sortButton, sortBy === 'popular' && styles.activeSortButton]}
+                onPress={() => setSortBy('popular')}
+              >
+                <Text style={[styles.sortButtonText, sortBy === 'popular' && styles.activeSortButtonText]}>인기순</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.sortButton, sortBy === 'following' && styles.activeSortButton]}
+                onPress={() => setSortBy('following')}
+              >
+                <Text style={[styles.sortButtonText, sortBy === 'following' && styles.activeSortButtonText]}>
+                  ⭐ 팔로잉 ({followingUsers.length})
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.sortButton, sortBy === 'bookmarked' && styles.activeSortButton]}
+                onPress={() => setSortBy('bookmarked')}
+              >
+                <Text style={[styles.sortButtonText, sortBy === 'bookmarked' && styles.activeSortButtonText]}>
+                  저장한 글 ({bookmarkedIds.length})
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <TouchableOpacity
+                style={[styles.sortButton, feedViewMode === 'square' && { backgroundColor: '#00E5FF', borderColor: '#00E5FF' }]}
+                onPress={() => setFeedViewMode('square')}
+              >
+                <Text style={[styles.sortButtonText, feedViewMode === 'square' && { color: '#0B0F16', fontWeight: '900' }]}>
+                  ⊞ 4각 그리드
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.sortButton, feedViewMode === 'wide' && { backgroundColor: '#00E5FF', borderColor: '#00E5FF' }]}
+                onPress={() => setFeedViewMode('wide')}
+              >
+                <Text style={[styles.sortButtonText, feedViewMode === 'wide' && { color: '#0B0F16', fontWeight: '900' }]}>
+                  ▤ 와이드
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </>
       )}
@@ -2174,17 +2414,22 @@ public class EnemyFollowOptimized : MonoBehaviour
     );
   }
 
+  const feedCols = feedViewMode === 'wide'
+    ? (Platform.OS === 'web' && windowWidth >= 760 ? 2 : 1)
+    : (windowWidth >= 1180 ? 4 : windowWidth >= 820 ? 3 : windowWidth >= 520 ? 2 : 1);
+  const isCompactSquare = feedViewMode === 'square' && feedCols >= 2;
+
   return (
     <View style={styles.container}>
       <FlatList
         data={activeSection === 'feed' ? sortedLogs : []}
-        key={Platform.OS === 'web' ? 'web-2col' : 'mobile-1col'}
-        numColumns={Platform.OS === 'web' ? 2 : 1}
-        columnWrapperStyle={Platform.OS === 'web' ? { gap: 16 } : undefined}
+        key={`feed-${feedViewMode}-${feedCols}`}
+        numColumns={feedCols}
+        columnWrapperStyle={feedCols > 1 ? { gap: 14 } : undefined}
         keyExtractor={item => item.id}
         ListHeaderComponent={renderHeader()}
         renderItem={({ item }) => (
-          <View style={Platform.OS === 'web' ? { flex: 1 } : undefined}>
+          <View style={feedCols > 1 ? { flex: 1, maxWidth: `${100 / feedCols}%` as any } : undefined}>
             <DevLogCard
               devLog={item}
               onClick={() => onDevLogClick(item.id)}
@@ -2193,13 +2438,20 @@ public class EnemyFollowOptimized : MonoBehaviour
               onTagClick={handleTagClick}
               selectedTag={selectedTag}
               onAuthorClick={handleOpenAuthorModal}
+              compactSquare={isCompactSquare}
+              isFollowingAuthor={followingUsers.includes(item.author)}
+              onToggleFollowAuthor={handleToggleFollowAuthor}
             />
           </View>
         )}
         ListEmptyComponent={activeSection !== 'feed' ? null : 
           <View style={{ padding: 40, alignItems: 'center' }}>
             <Text style={{ color: Theme.colors.textLight, fontWeight: '600', fontSize: 15 }}>
-              {sortBy === 'bookmarked' ? '아직 ⭐ 찜한 개발일지가 없습니다.' : '등록된 개발일지가 없습니다.'}
+              {sortBy === 'bookmarked'
+                ? '아직 ⭐ 찜한 개발일지가 없습니다.'
+                : sortBy === 'following'
+                  ? '아직 ⭐ 팔로잉한 크리에이터의 개발일지가 없습니다.'
+                  : '등록된 개발일지가 없습니다.'}
             </Text>
           </View>
         }

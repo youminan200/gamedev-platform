@@ -2132,6 +2132,21 @@ app.post('/api/devlogs', authenticateToken, (req: any, res: any) => {
       axios.post(hookUrl, { username: 'DevGround Bot', embeds: [embed] }, { timeout: 4000 }).catch(() => {});
     }
   } catch {}
+
+  // 팔로워들에게 실시간 SSE 알림 푸시
+  try {
+    const followers = db.prepare('SELECT follower_id FROM user_follows WHERE following_username = ?').all(req.user.username) as Array<{ follower_id: number }>;
+    for (const f of followers) {
+      createNotification(
+        f.follower_id,
+        userId,
+        'follow_post',
+        `⭐ @${req.user.username}님이 새 개발일지 "${String(title || 'Untitled').slice(0, 40)}"을(를) 올렸습니다!`,
+        'devlog',
+        info.lastInsertRowid
+      );
+    }
+  } catch {}
   
   res.status(201).json({
     id: info.lastInsertRowid.toString(),
@@ -3126,20 +3141,40 @@ app.get('/api/assets/:id', optionalAuthenticateToken, (req: any, res: any) => {
   res.json(asset);
 });
 
+try { db.exec("ALTER TABLE assets ADD COLUMN license TEXT DEFAULT 'CC0';"); } catch {}
+
 app.post('/api/assets', authenticateToken, (req: any, res: any) => {
-  const { title, description, category, file_url, image_url, tags, code_snippet } = req.body;
+  const { title, description, category, file_url, image_url, tags, code_snippet, license } = req.body;
   const userId = req.user.id;
 
   if (!title) return res.status(400).json({ error: 'Title is required' });
+  const allowedLicenses = new Set(['CC0', 'CC-BY', 'MIT']);
+  const normalizedLicense = allowedLicenses.has(String(license || '').trim()) ? String(license).trim() : 'CC0';
 
-  const stmt = db.prepare('INSERT INTO assets (user_id, title, description, category, file_url, image_url, tags, code_snippet) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  const info = stmt.run(userId, title, description || '', category || '2D', file_url || '', image_url || null, JSON.stringify(tags || []), code_snippet || null);
+  const stmt = db.prepare('INSERT INTO assets (user_id, title, description, category, file_url, image_url, tags, code_snippet, license) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const info = stmt.run(userId, title, description || '', category || '2D', file_url || '', image_url || null, JSON.stringify(tags || []), code_snippet || null, normalizedLicense);
+
+  // 팔로워들에게 실시간 에셋 알림 푸시
+  try {
+    const followers = db.prepare('SELECT follower_id FROM user_follows WHERE following_username = ?').all(req.user.username) as Array<{ follower_id: number }>;
+    for (const f of followers) {
+      createNotification(
+        f.follower_id,
+        userId,
+        'follow_asset',
+        `🧊 @${req.user.username}님이 [${category || '2D'}] 에셋 "${String(title).slice(0, 40)}"을(를) 공유했습니다!`,
+        'asset',
+        info.lastInsertRowid
+      );
+    }
+  } catch {}
 
   res.status(201).json({
     id: info.lastInsertRowid.toString(),
     title,
     description: description || '',
     category: category || '2D',
+    license: normalizedLicense,
     file_url: file_url || '',
     image_url: image_url || null,
     author: req.user.username,
@@ -3347,6 +3382,199 @@ app.post('/api/upload', authenticateToken, async (req: any, res: any) => {
   res.status(201).json({ url: `${protocol}://${host}/uploads/${safeName}`, storage: 'local' });
 });
 
+// ── Wave 7 Feature 4: Direct Asset File Upload (.glb/.obj/.wav/.ogg/.mp3/.cs/.gd/.png/.zip up to 10MB) ──
+const ALLOWED_ASSET_EXTS = new Set(['glb', 'obj', 'wav', 'ogg', 'mp3', 'cs', 'gd', 'png', 'jpg', 'jpeg', 'webp', 'zip']);
+
+app.post('/api/upload-asset', authenticateToken, (req: any, res: any) => {
+  const { data, filename } = req.body || {};
+  if (!data || typeof data !== 'string' || !filename) {
+    return res.status(400).json({ error: 'data and filename are required' });
+  }
+  const cleanName = String(filename).trim().replace(/[^a-zA-Z0-9._-]/g, '_');
+  const extMatch = cleanName.toLowerCase().match(/\.([a-z0-9]+)$/);
+  const ext = extMatch ? extMatch[1] : '';
+  if (!ALLOWED_ASSET_EXTS.has(ext)) {
+    return res.status(400).json({ error: '허용 확장자: .glb, .obj, .wav, .ogg, .mp3, .cs, .gd, .png, .jpg, .webp, .zip' });
+  }
+  const b64Match = data.match(/^data:[^;]+;base64,(.+)$/);
+  const rawB64 = b64Match ? b64Match[1] : data;
+  const buffer = Buffer.from(rawB64, 'base64');
+  if (!buffer.length) return res.status(400).json({ error: 'Invalid empty file' });
+  if (buffer.length > 10 * 1024 * 1024) return res.status(413).json({ error: '파일 크기는 최대 10MB까지 업로드할 수 있습니다.' });
+
+  const storedName = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${cleanName.slice(-40)}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, storedName), buffer);
+
+  const host = req.get('host');
+  const rawProto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
+  const protocol = rawProto.split(',')[0].trim();
+  res.status(201).json({
+    url: `${protocol}://${host}/uploads/${storedName}`,
+    filename: cleanName,
+    sizeBytes: buffer.length,
+  });
+});
+
+// ── Wave 7 Feature 2 & 5: 48H Game Jam Squad Room & Creator Follow System ──
+db.exec(`
+  CREATE TABLE IF NOT EXISTS jam_squads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    engine TEXT DEFAULT 'Godot 4',
+    leader TEXT NOT NULL,
+    slots_json TEXT NOT NULL,
+    description TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS user_follows (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    follower_id INTEGER NOT NULL,
+    following_username TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(follower_id, following_username)
+  );
+`);
+
+try {
+  const sqCnt = (db.prepare('SELECT COUNT(*) as c FROM jam_squads').get() as any).c;
+  if (sqCnt === 0) {
+    const insSq = db.prepare('INSERT INTO jam_squads (title, engine, leader, slots_json, description) VALUES (?, ?, ?, ?, ?)');
+    insSq.run(
+      '1-Bit Gravity Crypt 잼 스쿼드',
+      'Godot 4',
+      'PixelKnight',
+      JSON.stringify([
+        { role: '💻 프로그래머', filledBy: 'PixelKnight' },
+        { role: '🎨 2D 도트/아트', filledBy: null },
+        { role: '🎵 사운드/BGM', filledBy: null },
+        { role: '📋 기획/레벨', filledBy: 'GodotCrafter' },
+      ]),
+      '이번 주 48H 게임잼 1버튼 중력 던전 함께 완주할 도트/사운드 팀원 구합니다!'
+    );
+    insSq.run(
+      'Dash & Parry 보스러시 팀',
+      'Unity 6',
+      'ShaderWizard',
+      JSON.stringify([
+        { role: '💻 프로그래머', filledBy: 'ShaderWizard' },
+        { role: '🎨 2D 도트/아트', filledBy: null },
+        { role: '🎵 사운드/BGM', filledBy: null },
+      ]),
+      '유니티 2D 패링 보스러시 잼 빌드 같이 깎으실 분 바로 슬롯 합류해 주세요!'
+    );
+  }
+} catch {}
+
+const formatSquad = (row: any) => {
+  let slots: Array<{ role: string; filledBy: string | null }> = [];
+  try { slots = JSON.parse(row.slots_json || '[]'); } catch {}
+  return {
+    id: String(row.id),
+    title: row.title,
+    engine: row.engine || 'Unity',
+    leader: row.leader,
+    slots,
+    description: row.description || '',
+    created_at: row.created_at,
+  };
+};
+
+app.get('/api/jams/squads', (_req, res) => {
+  const rows = db.prepare('SELECT * FROM jam_squads ORDER BY id DESC LIMIT 30').all() as any[];
+  res.json(rows.map(formatSquad));
+});
+
+app.post('/api/jams/squads', (req, res) => {
+  const { title, engine, leader, description, roles } = req.body || {};
+  const cleanTitle = String(title || '').trim().slice(0, 80);
+  if (!cleanTitle) return res.status(400).json({ error: 'title required' });
+  const cleanLeader = String(leader || 'IndieDev').trim().slice(0, 40) || 'IndieDev';
+  const roleList = Array.isArray(roles) && roles.length > 0
+    ? roles.map((r: any) => String(r))
+    : ['💻 프로그래머', '🎨 2D 도트/아트', '🎵 사운드/BGM', '📋 기획/레벨'];
+  const slots = roleList.map((role: string, idx: number) => ({
+    role,
+    filledBy: idx === 0 ? cleanLeader : null,
+  }));
+
+  db.prepare('INSERT INTO jam_squads (title, engine, leader, slots_json, description) VALUES (?, ?, ?, ?, ?)').run(
+    cleanTitle,
+    String(engine || 'Godot 4').trim().slice(0, 30),
+    cleanLeader,
+    JSON.stringify(slots),
+    String(description || '48시간 게임잼 완주 목표 스쿼드입니다!').trim().slice(0, 200)
+  );
+  const rows = db.prepare('SELECT * FROM jam_squads ORDER BY id DESC LIMIT 30').all() as any[];
+  res.status(201).json(rows.map(formatSquad));
+});
+
+app.post('/api/jams/squads/:id/join', (req, res) => {
+  const squadId = Number(req.params.id);
+  const row: any = db.prepare('SELECT * FROM jam_squads WHERE id = ?').get(squadId);
+  if (!row) return res.status(404).json({ error: 'Squad not found' });
+
+  const { role, applicant } = req.body || {};
+  const cleanApplicant = String(applicant || 'Creator').trim().slice(0, 40) || 'Creator';
+  let slots: Array<{ role: string; filledBy: string | null }> = [];
+  try { slots = JSON.parse(row.slots_json || '[]'); } catch {}
+
+  const target = slots.find((s) => s.role === role);
+  if (!target) return res.status(400).json({ error: 'Role slot not found' });
+  if (target.filledBy) return res.status(409).json({ error: '이미 모집 완료된 포지션입니다.' });
+
+  target.filledBy = cleanApplicant;
+  db.prepare('UPDATE jam_squads SET slots_json = ? WHERE id = ?').run(JSON.stringify(slots), squadId);
+
+  try {
+    const leaderUser: any = db.prepare('SELECT id FROM users WHERE username = ?').get(row.leader);
+    if (leaderUser) {
+      createNotification(
+        leaderUser.id,
+        0,
+        'squad_join',
+        `🤝 @${cleanApplicant}님이 [${row.title}] 게임잼 스쿼드의 [${role}] 슬롯에 합류했습니다!`,
+        'devlog',
+        1
+      );
+    }
+  } catch {}
+
+  const updated = db.prepare('SELECT * FROM jam_squads WHERE id = ?').get(squadId);
+  res.json({ ok: true, squad: formatSquad(updated) });
+});
+
+app.get('/api/follows', authenticateToken, (req: any, res: any) => {
+  const rows = db.prepare('SELECT following_username FROM user_follows WHERE follower_id = ? ORDER BY id DESC').all(req.user.id) as any[];
+  res.json({ following: rows.map((r) => r.following_username) });
+});
+
+app.post('/api/follows/:username', authenticateToken, (req: any, res: any) => {
+  const target = String(req.params.username || '').trim();
+  if (!target) return res.status(400).json({ error: 'Target username required' });
+  if (target === req.user.username) return res.status(400).json({ error: 'Cannot follow yourself' });
+
+  const existing = db.prepare('SELECT id FROM user_follows WHERE follower_id = ? AND following_username = ?').get(req.user.id, target);
+  let followingNow = false;
+  if (existing) {
+    db.prepare('DELETE FROM user_follows WHERE follower_id = ? AND following_username = ?').run(req.user.id, target);
+    followingNow = false;
+  } else {
+    db.prepare('INSERT INTO user_follows (follower_id, following_username) VALUES (?, ?)').run(req.user.id, target);
+    followingNow = true;
+    try {
+      const targetUser: any = db.prepare('SELECT id FROM users WHERE username = ?').get(target);
+      if (targetUser) {
+        createNotification(targetUser.id, req.user.id, 'follow', `⭐ @${req.user.username}님이 회원님을 팔로우하기 시작했습니다!`, 'devlog', 1);
+      }
+    } catch {}
+  }
+
+  const list = (db.prepare('SELECT following_username FROM user_follows WHERE follower_id = ? ORDER BY id DESC').all(req.user.id) as any[]).map((r) => r.following_username);
+  const cntRow = db.prepare('SELECT COUNT(*) as c FROM user_follows WHERE following_username = ?').get(target) as any;
+  res.json({ following: followingNow, followingList: list, followerCount: Number(cntRow?.c || 0) });
+});
+
 
 // Account Deletion Route (App Store / Google Play mandatory compliance)
 app.delete('/api/users/me', authenticateToken, (req: any, res: any) => {
@@ -3360,6 +3588,7 @@ app.delete('/api/users/me', authenticateToken, (req: any, res: any) => {
     db.prepare('DELETE FROM asset_feedbacks WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM devlogs WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM assets WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM user_follows WHERE follower_id = ?').run(userId);
     db.prepare('DELETE FROM users WHERE id = ?').run(userId);
     res.json({ success: true });
   } catch (e: any) {

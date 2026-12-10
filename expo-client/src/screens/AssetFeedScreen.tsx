@@ -96,6 +96,7 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedLicense, setSelectedLicense] = useState<'ALL' | 'CC0' | 'CC-BY' | 'MIT'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => ApiClient.getBookmarks('asset'));
 
@@ -108,9 +109,12 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
   const [newImageUrl, setNewImageUrl] = useState('');
   const [newFileUrl, setNewFileUrl] = useState('');
   const [newCategory, setNewCategory] = useState<'2D' | '3D' | 'Audio' | 'UI' | 'Code'>('2D');
+  const [newLicense, setNewLicense] = useState<'CC0' | 'CC-BY' | 'MIT'>('CC0');
   const [newCodeSnippet, setNewCodeSnippet] = useState('');
   const [copiedSnippetId, setCopiedSnippetId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingAssetFile, setIsUploadingAssetFile] = useState(false);
+  const [assetUploadError, setAssetUploadError] = useState<string | null>(null);
 
   // Wave 2 Feature 2 + Wave 5: Sprite Sheet Live Animation Previewer, Onion Skin, FPS Slider & BG Switcher
   const [animPlayingMap, setAnimPlayingMap] = useState<Record<string, boolean>>({});
@@ -363,10 +367,11 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
         title: newTitle,
         description: newDescription,
         category: newCategory,
+        license: newLicense,
         image_url: newImageUrl.trim() || undefined,
         file_url: newFileUrl.trim() || undefined,
         code_snippet: newCodeSnippet.trim() || undefined,
-        tags: [newCategory, 'Asset']
+        tags: [newCategory, newLicense, 'Asset']
       });
       setModalVisible(false);
       setNewTitle('');
@@ -374,6 +379,8 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
       setNewImageUrl('');
       setNewFileUrl('');
       setNewCodeSnippet('');
+      setNewLicense('CC0');
+      setAssetUploadError(null);
       fetchAssets();
     } catch (e) {
       console.error(e);
@@ -382,11 +389,15 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
     }
   };
 
-  const displayedAssets = selectedCategory === '⭐ 찜한 에셋'
+  const categoryFilteredAssets = selectedCategory === '⭐ 찜한 에셋'
     ? assets.filter((a) => bookmarkedIds.includes(String(a.id)))
     : selectedCategory === LIKED_CATEGORY
       ? assets.filter((a) => a.is_liked)
       : assets;
+
+  const displayedAssets = selectedLicense === 'ALL'
+    ? categoryFilteredAssets
+    : categoryFilteredAssets.filter((a) => (a.license || 'CC0') === selectedLicense);
 
   const handleQuickLike = async (id: string) => {
     if (!ApiClient.getToken()) {
@@ -613,9 +624,14 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
           })() : null}
 
           <View style={styles.cardHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
               <View style={styles.categoryBadge}>
                 <Text style={styles.categoryBadgeText}>[{item.category}]</Text>
+              </View>
+              <View style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderWidth: 1, borderColor: '#22C55E', paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 4 }}>
+                <Text style={{ fontSize: 10, fontWeight: '900', color: '#22C55E', fontFamily: 'monospace' }}>
+                  {item.license || 'CC0'}
+                </Text>
               </View>
               <Text style={styles.ratingText}>★ {item.avg_rating || '5.0'}</Text>
             </View>
@@ -815,6 +831,39 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
       {/* Category Pills */}
       <View style={styles.categoryRow}>
         {CATEGORIES.map(renderCategoryPill)}
+      </View>
+
+      {/* 🛡️ Wave 7 Feature 4: 상업적 사용 라이선스 필터 (CC0 / CC-BY / MIT) */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+        <Text style={{ fontSize: 11, fontWeight: '900', color: Theme.colors.textLight, fontFamily: 'monospace' }}>
+          🛡️ LICENSE:
+        </Text>
+        {([
+          { key: 'ALL', label: '전체 라이선스' },
+          { key: 'CC0', label: 'CC0 (완전무료·출처불필요)' },
+          { key: 'CC-BY', label: 'CC-BY (상업가능·출처표기)' },
+          { key: 'MIT', label: 'MIT (코드/스크립트)' },
+        ] as const).map((opt) => {
+          const active = selectedLicense === opt.key;
+          return (
+            <TouchableOpacity
+              key={opt.key}
+              onPress={() => setSelectedLicense(opt.key)}
+              style={{
+                paddingHorizontal: 9,
+                paddingVertical: 4,
+                borderRadius: 6,
+                borderWidth: 1,
+                borderColor: active ? '#22C55E' : Theme.colors.border,
+                backgroundColor: active ? 'rgba(34, 197, 94, 0.16)' : Theme.colors.surface,
+              }}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: active ? '#22C55E' : Theme.colors.textLight, fontFamily: 'monospace' }}>
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -1058,9 +1107,57 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
               </View>
             )}
 
+            {Platform.OS === 'web' && (
+              <View style={{ marginBottom: 10, gap: 6 }}>
+                <TouchableOpacity
+                  disabled={isUploadingAssetFile}
+                  onPress={async () => {
+                    setAssetUploadError(null);
+                    setIsUploadingAssetFile(true);
+                    try {
+                      const uploaded = await ApiClient.pickAndUploadAssetFile();
+                      if (uploaded?.url) {
+                        setNewFileUrl(uploaded.url);
+                        const lower = (uploaded.filename || uploaded.url).toLowerCase();
+                        if (/\.(glb|obj)$/.test(lower)) setNewCategory('3D');
+                        else if (/\.(wav|ogg|mp3)$/.test(lower)) setNewCategory('Audio');
+                        else if (/\.(cs|gd)$/.test(lower)) setNewCategory('Code');
+                        else if (/\.(png|jpe?g|webp)$/.test(lower)) {
+                          setNewCategory('2D');
+                          if (!newImageUrl.trim()) setNewImageUrl(uploaded.url);
+                        }
+                      }
+                    } catch (err: any) {
+                      setAssetUploadError(err?.message || '실파일 업로드 실패');
+                    } finally {
+                      setIsUploadingAssetFile(false);
+                    }
+                  }}
+                  style={{
+                    backgroundColor: 'rgba(0, 229, 255, 0.14)',
+                    borderWidth: 1,
+                    borderColor: '#00E5FF',
+                    borderRadius: 8,
+                    paddingVertical: 9,
+                    paddingHorizontal: 12,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+                    {isUploadingAssetFile
+                      ? '⏳ 서버에 에셋 실파일 업로드 중...'
+                      : '📦 실파일 직접 업로드 (.GLB/.OBJ/.WAV/.CS/.GD/.PNG/.ZIP · 최대 10MB)'}
+                  </Text>
+                </TouchableOpacity>
+                {assetUploadError ? (
+                  <Text style={{ fontSize: 11, color: '#F43F5E', fontWeight: '700' }}>⚠️ {assetUploadError}</Text>
+                ) : null}
+              </View>
+            )}
+
             <TextInput
               style={styles.modalInput}
-              placeholder="다운로드 링크 / GitHub 주소 (선택)"
+              placeholder="다운로드 링크 / GitHub 주소 / 업로드 URL (선택)"
               placeholderTextColor="#6B7280"
               value={newFileUrl}
               onChangeText={setNewFileUrl}
@@ -1096,6 +1193,22 @@ export const AssetFeedScreen: React.FC<Props> = ({ onRequireLogin, openAssetId, 
                   onPress={() => setNewCategory(cat)}
                 >
                   <Text style={[styles.catSelectText, newCategory === cat && styles.activeCatSelectText]}>{cat}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.modalLabel, { marginTop: 4 }]}>License (상업적 이용 허용 범위):</Text>
+            <View style={styles.categorySelectRow}>
+              {(['CC0', 'CC-BY', 'MIT'] as const).map((lic) => (
+                <TouchableOpacity
+                  key={lic}
+                  style={[
+                    styles.catSelectBadge,
+                    newLicense === lic && { backgroundColor: '#22C55E', borderColor: '#22C55E' },
+                  ]}
+                  onPress={() => setNewLicense(lic)}
+                >
+                  <Text style={[styles.catSelectText, newLicense === lic && { color: '#0B0F16', fontWeight: '900' }]}>{lic}</Text>
                 </TouchableOpacity>
               ))}
             </View>

@@ -48,6 +48,7 @@ export interface Asset {
   title: string;
   description: string;
   category: '2D' | '3D' | 'Audio' | 'UI' | 'Code';
+  license?: string;
   file_url?: string;
   image_url?: string;
   author: string;

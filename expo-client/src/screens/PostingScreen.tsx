@@ -31,6 +31,35 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
   const [steamGames, setSteamGames] = useState<SteamUpcomingGame[]>([]);
   const [showSteamPicker, setShowSteamPicker] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [memoGeneratorOpen, setMemoGeneratorOpen] = useState(false);
+  const [rawMemoInput, setRawMemoInput] = useState('');
+  const [memoCopiedKey, setMemoCopiedKey] = useState<'steam' | 'sns' | 'devlog' | null>(null);
+
+  const buildGeneratedFormats = (raw: string) => {
+    const lines = raw
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^[-*\d.)\s]+/, '').trim())
+      .filter(Boolean);
+    const bullets = lines.length > 0
+      ? lines
+      : ['플레이어 대시 무적 프레임(i-frame) 0.18초 보정', '보스 2페이즈 탄막 히트스톱 0.05초 추가', 'GPU 인스탄싱 적용으로 프레임 드랍 60FPS 방어'];
+    const headline = bullets[0].replace(/^(feat|fix|perf|refactor|art|chore)(\([^)]*\))?:\s*/i, '');
+    const devlogTitle = `[DevLog] ${headline.slice(0, 56)}`;
+    const tagLine = (selectedTags.length > 0 ? selectedTags : ['IndieDev', 'Unity']).map((t) => `#${t.replace(/\s+/g, '')}`).join(' ');
+    const devlogMd = `## 🛠️ 오늘의 빌드 패치 노트\n\n${bullets.map((b) => `- ✅ **${b}**`).join('\n')}\n\n### 📌 기술/연출 코멘트\n- 코어 전투 템포와 시각적 피드백을 중심으로 다듬었습니다.\n- 다음 빌드에서는 테스트 플레이 피드백을 반영해 밸런스를 조정할 예정입니다.\n\n> 💡 작성자: @${username} · DevGround 3줄 메모 자동 생성`;
+    const steamLink = steamAppId.trim() ? `\n\n[url=https://store.steampowered.com/app/${steamAppId.trim()}/]▶ Steam 위시리스트 등록하기[/url]` : '';
+    const steamBBCode = `[h2]🔥 DevLog Update — ${headline}[/h2]\n안녕하세요, [b]${username}[/b]입니다! 오늘 빌드에서 개선된 핵심 변경점을 공유합니다.\n[list]\n${bullets.map((b) => `[*] ${b}`).join('\n')}\n[/list]\n앞으로도 꾸준히 개발 일지를 업로드할 예정이니 많은 관심과 피드백 부탁드립니다!${steamLink}`;
+    const snsPost = `🎮 [${headline}]\n\n오늘 개발 진척 3줄 요약 👇\n${bullets.slice(0, 3).map((b) => `▸ ${b}`).join('\n')}\n\n${steamAppId.trim() ? `👉 Steam: https://store.steampowered.com/app/${steamAppId.trim()}/\n` : ''}#인디게임 #게임개발 #DevGround ${tagLine}`;
+    return { devlogTitle, devlogMd, steamBBCode, snsPost };
+  };
+
+  const handleCopyText = (text: string, key: 'steam' | 'sns' | 'devlog') => {
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    setMemoCopiedKey(key);
+    setTimeout(() => setMemoCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+  };
 
   const insertMarkdownSnippet = (snippet: string) => {
     setContent((prev) => (prev ? `${prev.replace(/\n*$/, '')}\n${snippet}` : snippet));
@@ -149,6 +178,106 @@ export const PostingScreen: React.FC<Props> = ({ username, onCancel, onPostSucce
               </TouchableOpacity>
             );
           })}
+        </View>
+
+        {/* ⚡ Wave 7 Feature 3: 3줄 메모 · Git 커밋 -> DevLog + Steam BBCode + SNS 홍보 동시 생성기 */}
+        <View
+          style={{
+            marginBottom: 14,
+            backgroundColor: Theme.isDark ? '#101622' : '#F8FAFC',
+            borderWidth: 1.5,
+            borderColor: '#00E5FF',
+            borderRadius: 10,
+            padding: 12,
+          }}
+        >
+          <TouchableOpacity
+            onPress={() => setMemoGeneratorOpen((v) => !v)}
+            style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+                ⚡ 3줄 메모 · Git 커밋 ➔ 3종 포맷 동시 생성기
+              </Text>
+              <Text style={{ fontSize: 11, color: Theme.colors.textLight, marginTop: 2 }}>
+                커밋 로그나 짧은 메모만 적으면 개발일지 마크다운 + 스팀 공지 BBCode + X/디스코드 홍보글을 한 번에 뽑아줍니다.
+              </Text>
+            </View>
+            <View style={{ backgroundColor: memoGeneratorOpen ? '#00E5FF' : Theme.colors.pillBg, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}>
+              <Text style={{ fontSize: 11, fontWeight: '900', color: memoGeneratorOpen ? '#0B0F16' : Theme.colors.text }}>
+                {memoGeneratorOpen ? '접기 ▲' : '열기 ▼'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {memoGeneratorOpen && (() => {
+            const generated = buildGeneratedFormats(rawMemoInput);
+            return (
+              <View style={{ marginTop: 12, gap: 10 }}>
+                <TextInput
+                  style={[styles.input, { minHeight: 82, backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 10, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined, fontSize: 12.5 }]}
+                  multiline
+                  value={rawMemoInput}
+                  onChangeText={setRawMemoInput}
+                  placeholder={'예시 (한 줄씩 입력):\nfeat(combat): 대시 무적 프레임 0.18초 보정\nfix(boss): 2페이즈 탄막 히트스톱 0.05s 추가\nperf: GPU 인스탄싱으로 60FPS 방어'}
+                  placeholderTextColor={Theme.colors.textLight}
+                  textAlignVertical="top"
+                />
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setTitle(generated.devlogTitle);
+                      setContent(generated.devlogMd);
+                      handleCopyText(generated.devlogMd, 'devlog');
+                    }}
+                    style={{ backgroundColor: '#00E5FF', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                      {memoCopiedKey === 'devlog' ? '✅ 제목·본문에 적용됨!' : '✨ 개발일지 제목·본문에 바로 적용'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => handleCopyText(generated.steamBBCode, 'steam')}
+                    style={{ backgroundColor: '#1B2838', borderWidth: 1, borderColor: '#66C0F4', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#66C0F4', fontFamily: 'monospace' }}>
+                      {memoCopiedKey === 'steam' ? '✅ BBCode 복사 완료!' : '🎮 스팀 BBCode 복사'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => handleCopyText(generated.snsPost, 'sns')}
+                    style={{ backgroundColor: 'rgba(168, 85, 247, 0.18)', borderWidth: 1, borderColor: '#A855F7', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: Theme.isDark ? '#E9D5FF' : '#7E22CE', fontFamily: 'monospace' }}>
+                      {memoCopiedKey === 'sns' ? '✅ SNS 글 복사 완료!' : '📣 X · 디스코드 홍보글 복사'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  <View style={{ flex: 1, minWidth: 230, backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 10 }}>
+                    <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#66C0F4', fontFamily: 'monospace', marginBottom: 4 }}>
+                      [STEAM_BBCODE_PREVIEW]
+                    </Text>
+                    <Text selectable style={{ fontSize: 11, color: Theme.colors.textLight, fontFamily: 'monospace', lineHeight: 16 }}>
+                      {generated.steamBBCode}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 230, backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 10 }}>
+                    <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#C084FC', fontFamily: 'monospace', marginBottom: 4 }}>
+                      [X_DISCORD_PROMO_PREVIEW]
+                    </Text>
+                    <Text selectable style={{ fontSize: 11, color: Theme.colors.textLight, lineHeight: 16 }}>
+                      {generated.snsPost}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            );
+          })()}
         </View>
 
         <Text style={styles.label}>Title (제목)</Text>

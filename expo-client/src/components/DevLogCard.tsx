@@ -14,6 +14,9 @@ interface DevLogCardProps {
   onTagClick?: (tag: string) => void;
   selectedTag?: string | null;
   onAuthorClick?: (author: string) => void;
+  compactSquare?: boolean;
+  isFollowingAuthor?: boolean;
+  onToggleFollowAuthor?: (author: string) => void;
 }
 
 const isLikelyRenderableImageUrl = (raw?: string | null): boolean => {
@@ -42,6 +45,9 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
   onTagClick,
   selectedTag,
   onAuthorClick,
+  compactSquare = false,
+  isFollowingAuthor = false,
+  onToggleFollowAuthor,
 }) => {
   const [votesA, setVotesA] = useState<number>(Number(devLog.poll_votes_a || 0));
   const [votesB, setVotesB] = useState<number>(Number(devLog.poll_votes_b || 0));
@@ -108,10 +114,14 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
   };
 
   return (
-    <TouchableOpacity activeOpacity={0.88} onPress={onClick} style={styles.cardContainer}>
-      <NeumorphView radius={12} style={styles.card}>
+    <TouchableOpacity
+      activeOpacity={0.88}
+      onPress={onClick}
+      style={[styles.cardContainer, compactSquare && styles.cardContainerSquare]}
+    >
+      <NeumorphView radius={compactSquare ? 6 : 12} style={[styles.card, compactSquare && { flex: 1 }]}>
         {/* Top Cartridge Strip */}
-        <View style={[styles.cartridgeHeader, { backgroundColor: Theme.colors.insetBg, borderBottomColor: Theme.colors.border }]}>
+        <View style={[styles.cartridgeHeader, compactSquare && { paddingHorizontal: 9, paddingVertical: 6 }, { backgroundColor: Theme.colors.insetBg, borderBottomColor: Theme.colors.border }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <View style={{ backgroundColor: Theme.colors.primary, paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 6 }}>
               <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#FFF' }}>
@@ -161,10 +171,10 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
 
         {/* Thumbnail or Dynamic Engine Forge Banner */}
         {isLikelyRenderableImageUrl(devLog.image_url) && !imgError ? (
-          <View style={{ backgroundColor: Theme.colors.insetBg, borderBottomWidth: 1, borderBottomColor: Theme.colors.border }}>
+          <View style={[compactSquare && styles.squareMediaBox, { backgroundColor: Theme.colors.insetBg, borderBottomWidth: 1, borderBottomColor: Theme.colors.border }]}>
             <Image
               source={{ uri: devLog.image_url! }}
-              style={styles.thumbnailImage}
+              style={compactSquare ? styles.thumbnailImageSquare : styles.thumbnailImage}
               resizeMode={devLog.image_url?.startsWith('data:image/') ? 'contain' : 'cover'}
               onError={() => setImgError(true)}
             />
@@ -183,11 +193,12 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
             <View
               style={[
                 styles.thumbnail,
+                compactSquare && styles.squareMediaBox,
                 {
                   backgroundColor: bannerBg,
                   borderBottomColor: Theme.colors.border,
-                  paddingHorizontal: 16,
-                  paddingVertical: 14,
+                  paddingHorizontal: compactSquare ? 12 : 16,
+                  paddingVertical: compactSquare ? 11 : 14,
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
                 },
@@ -220,7 +231,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
         })()}
 
         {/* Content */}
-        <View style={styles.content}>
+        <View style={[styles.content, compactSquare && { padding: 10, flex: 1 }]}>
           {(devLog.series_title || (devLog.progress_pct && devLog.progress_pct > 0)) ? (
             <View style={{ marginBottom: 8, backgroundColor: Theme.colors.background, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 4, padding: 8 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: devLog.progress_pct && devLog.progress_pct > 0 ? 5 : 0 }}>
@@ -240,26 +251,48 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
               ) : null}
             </View>
           ) : null}
-          <Text style={[styles.title, { color: Theme.colors.text }]}>{devLog.title}</Text>
+          <Text numberOfLines={compactSquare ? 2 : undefined} style={[styles.title, compactSquare && { fontSize: 14, lineHeight: 19, marginBottom: 5 }, { color: Theme.colors.text }]}>{devLog.title}</Text>
           {devLog.content ? (
-            <Text numberOfLines={2} style={{ fontSize: 12.5, color: Theme.colors.textLight, marginBottom: 10, lineHeight: 18 }}>
+            <Text numberOfLines={2} style={{ fontSize: compactSquare ? 11.5 : 12.5, color: Theme.colors.textLight, marginBottom: compactSquare ? 7 : 10, lineHeight: compactSquare ? 16 : 18 }}>
               {devLog.content.replace(/```[\s\S]*?```/g, '[💻 코드 블록 포함] ')}
             </Text>
           ) : null}
 
-          <View style={styles.metaRow}>
-            <TouchableOpacity
-              onPress={(e: any) => {
-                if (onAuthorClick) {
-                  e?.stopPropagation?.();
-                  onAuthorClick(devLog.author);
-                }
-              }}
-            >
-              <Text style={[styles.metaText, { color: Theme.colors.primary, fontFamily: 'monospace' }]}>
-                @{devLog.author} [{getCreatorRank(devLog.likes)}] • {formatRelativeTime(devLog.created_at)}
-              </Text>
-            </TouchableOpacity>
+          <View style={[styles.metaRow, compactSquare && { marginBottom: 7 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap', flex: 1 }}>
+              <TouchableOpacity
+                onPress={(e: any) => {
+                  if (onAuthorClick) {
+                    e?.stopPropagation?.();
+                    onAuthorClick(devLog.author);
+                  }
+                }}
+              >
+                <Text style={[styles.metaText, compactSquare && { fontSize: 10.5 }, { color: Theme.colors.primary, fontFamily: 'monospace' }]}>
+                  @{devLog.author} [{getCreatorRank(devLog.likes)}] • {formatRelativeTime(devLog.created_at)}
+                </Text>
+              </TouchableOpacity>
+              {onToggleFollowAuthor && (
+                <TouchableOpacity
+                  onPress={(e: any) => {
+                    e?.stopPropagation?.();
+                    onToggleFollowAuthor(devLog.author);
+                  }}
+                  style={{
+                    backgroundColor: isFollowingAuthor ? 'rgba(34, 197, 94, 0.16)' : Theme.colors.pillBg,
+                    borderWidth: 1,
+                    borderColor: isFollowingAuthor ? '#22C55E' : Theme.colors.border,
+                    paddingHorizontal: 6,
+                    paddingVertical: 1.5,
+                    borderRadius: 4,
+                  }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: isFollowingAuthor ? '#22C55E' : Theme.colors.textLight, fontFamily: 'monospace' }}>
+                    {isFollowingAuthor ? '✓ 팔로잉' : '+ 팔로우'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
 
             <View style={styles.statsBadgesRow}>
               <View style={[styles.statChip, { backgroundColor: Theme.colors.pillBg, borderColor: Theme.colors.border }]}>
@@ -365,7 +398,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
           })() : null}
 
           <View style={styles.tagsContainer}>
-            {devLog.tags.map((tag, index) => {
+            {(compactSquare ? devLog.tags.slice(0, 3) : devLog.tags).map((tag, index) => {
               const isTagSelected = selectedTag === tag;
               return (
                 <TouchableOpacity
@@ -440,7 +473,7 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
           {/* ☕ Wave 2 Feature 4: Creator Micro-Patronage (Coffee / Monster Energy Tribute) & QA Supporter Badge */}
           <View
             style={{
-              marginTop: 10,
+              marginTop: compactSquare ? 'auto' : 10,
               paddingTop: 8,
               borderTopWidth: 1,
               borderTopColor: Theme.colors.border,
@@ -454,12 +487,14 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)', borderWidth: 1, borderColor: '#F59E0B', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
                 <Text style={{ fontSize: 10, fontWeight: '900', color: Theme.isDark ? '#FBBF24' : '#D97706' }}>
-                  🏆 후원 서포터 {coffeeCount}명
+                  🏆 후원 {coffeeCount}명
                 </Text>
               </View>
-              <Text style={{ fontSize: 10.5, color: Theme.colors.textLight }}>
-                {coffeeGifted ? '🎖️ 엔딩 크레딧 후원자 등재 완료!' : '개발자에게 응원 에너지를 충전해 주세요'}
-              </Text>
+              {!compactSquare && (
+                <Text style={{ fontSize: 10.5, color: Theme.colors.textLight }}>
+                  {coffeeGifted ? '🎖️ 엔딩 크레딧 후원자 등재 완료!' : '개발자에게 응원 에너지를 충전해 주세요'}
+                </Text>
+              )}
             </View>
             <TouchableOpacity
               onPress={(e: any) => {
@@ -473,13 +508,13 @@ export const DevLogCard: React.FC<DevLogCardProps> = ({
                 backgroundColor: coffeeGifted ? '#22C55E' : (Theme.isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7'),
                 borderWidth: 1,
                 borderColor: coffeeGifted ? '#16A34A' : '#F59E0B',
-                paddingHorizontal: 10,
-                paddingVertical: 5,
+                paddingHorizontal: compactSquare ? 8 : 10,
+                paddingVertical: compactSquare ? 4 : 5,
                 borderRadius: 6,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '800', color: coffeeGifted ? '#FFF' : (Theme.isDark ? '#FCD34D' : '#92400E') }}>
-                {coffeeGifted ? '☕ 몬스터/커피 조공 완료 (+크레딧 등재)' : '☕ 커피·몬스터 조공 (1,000P)'}
+              <Text style={{ fontSize: compactSquare ? 10 : 11, fontWeight: '800', color: coffeeGifted ? '#FFF' : (Theme.isDark ? '#FCD34D' : '#92400E') }}>
+                {coffeeGifted ? '☕ 조공 완료' : (compactSquare ? '☕ 조공 1,000P' : '☕ 커피·몬스터 조공 (1,000P)')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -537,6 +572,11 @@ const styles = StyleSheet.create({
     marginBottom: 18,
     marginHorizontal: 4,
   },
+  cardContainerSquare: {
+    flex: 1,
+    marginBottom: 12,
+    marginHorizontal: 0,
+  },
   card: {
     width: '100%',
   },
@@ -554,10 +594,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderBottomWidth: 1,
   },
+  squareMediaBox: {
+    width: '100%',
+    height: undefined,
+    aspectRatio: 1,
+    maxHeight: 195,
+    overflow: 'hidden',
+  },
   thumbnailImage: {
     width: '100%',
     height: 165,
     borderBottomWidth: 1,
+  },
+  thumbnailImageSquare: {
+    width: '100%',
+    height: '100%',
   },
   thumbnailText: {
     fontWeight: '800',
