@@ -627,10 +627,12 @@ public class EnemyFollowOptimized : MonoBehaviour
   const [shouts, setShouts] = useState<any[]>([]);
   const [shoutText, setShoutText] = useState('');
   const [sendingShout, setSendingShout] = useState(false);
+  const [steamUpcoming, setSteamUpcoming] = useState<any[]>([]);
 
   useEffect(() => {
     ApiClient.getShowcases().then(setShowcases).catch(() => {});
     ApiClient.getShoutbox().then(setShouts).catch(() => {});
+    ApiClient.getSteamUpcomingGames().then(setSteamUpcoming).catch(() => {});
     fetch('https://gamedev-platform.onrender.com/api/system-status?track=0')
       .then((r) => r.json())
       .then((d) => {
@@ -1092,6 +1094,60 @@ public class EnemyFollowOptimized : MonoBehaviour
                 href,
                 style: { color: Theme.colors.textLight, fontSize: 13, padding: 6 },
               }, label))}
+            </View>
+          )}
+
+          {steamUpcoming.length > 0 && (
+            <View style={{ marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: Theme.colors.text }}>
+                  🔥 스팀 출시 직전 게임 (실시간 공식 스크린샷)
+                </Text>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: Theme.colors.primary }}>
+                  Steam 공식
+                </Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {steamUpcoming.map((game: any) => (
+                  <TouchableOpacity
+                    key={String(game.appId)}
+                    activeOpacity={0.86}
+                    onPress={() => game.steamUrl && Linking.openURL(game.steamUrl).catch(() => {})}
+                    style={{
+                      width: 220,
+                      backgroundColor: Theme.colors.surface,
+                      borderWidth: 1.5,
+                      borderColor: Theme.colors.border,
+                      borderRadius: 6,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <Image
+                      source={{ uri: game.screenshotUrl || game.headerImage }}
+                      style={{ width: '100%', height: 112, backgroundColor: '#141824' }}
+                      resizeMode="cover"
+                    />
+                    <View style={{ padding: 9 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                        <View style={{ backgroundColor: '#1B2838', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
+                          <Text style={{ fontSize: 10, fontWeight: '800', color: '#66C0F4' }}>
+                            Steam 공식
+                          </Text>
+                        </View>
+                        <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', color: Theme.colors.textLight }}>
+                          {game.releaseDate}
+                        </Text>
+                      </View>
+                      <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '800', color: Theme.colors.text, marginBottom: 2 }}>
+                        {game.title}
+                      </Text>
+                      <Text numberOfLines={1} style={{ fontSize: 11, color: Theme.colors.textLight }}>
+                        {Array.isArray(game.genres) && game.genres.length > 0 ? game.genres.join(' · ') : '인디 게임'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
             </View>
           )}
 

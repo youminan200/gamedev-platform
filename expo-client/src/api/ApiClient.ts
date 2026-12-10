@@ -68,7 +68,28 @@ export const fetchWithRetry = async (
   throw lastError instanceof Error ? lastError : new Error('Network request failed');
 };
 
+export interface SteamUpcomingGame {
+  appId: number;
+  title: string;
+  releaseDate: string;
+  headerImage: string;
+  screenshotUrl: string;
+  genres: string[];
+  steamUrl: string;
+}
+
 export const ApiClient = {
+  getSteamUpcomingGames: async (): Promise<SteamUpcomingGame[]> => {
+    try {
+      const res = await fetchWithRetry(`${BASE_URL}/steam/upcoming`, { method: 'GET' }, 1, 15000);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data?.games) ? data.games : [];
+    } catch {
+      return [];
+    }
+  },
+
   checkHealth: async (): Promise<boolean> => {
     try {
       const res = await fetchWithRetry(`${BASE_URL}/health`, { method: 'GET' }, 1, 15000);

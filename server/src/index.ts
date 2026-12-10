@@ -196,10 +196,116 @@ const createNotification = (userId: any, actorId: any, type: string, message: st
   }
 };
 
-// Seed Initial Community Data for Official Launch
+interface SteamUpcomingGame {
+  appId: number;
+  title: string;
+  releaseDate: string;
+  headerImage: string;
+  screenshotUrl: string;
+  genres: string[];
+  steamUrl: string;
+}
+
+const VERIFIED_UPCOMING_STEAM_GAMES: SteamUpcomingGame[] = [
+  {
+    appId: 4814120,
+    title: '무한대 (ANANTA)',
+    releaseDate: '2027년 1월 14일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4814120/e556c185c9bb66058c7e84a1bdaa710623dfa9dd/header_koreana.jpg?t=1796826326',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4814120/372a7277b44fbcd1697d048b9630f57e6fa1a22b/ss_372a7277b44fbcd1697d048b9630f57e6fa1a22b.600x338.jpg?t=1796826326',
+    genres: ['액션', '어드벤처', 'RPG'],
+    steamUrl: 'https://store.steampowered.com/app/4814120/',
+  },
+  {
+    appId: 3384600,
+    title: '레이튼 교수와 증기의 신세계',
+    releaseDate: '2026년 12월 9일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3384600/8f69a6db79db0453dbd51dbca202edbac7a1279b/header_koreana.jpg?t=1796829310',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3384600/4d875cc9a5a5c3587df638025f5e235ba9043e06/ss_4d875cc9a5a5c3587df638025f5e235ba9043e06.600x338.jpg?t=1796829310',
+    genres: ['어드벤처'],
+    steamUrl: 'https://store.steampowered.com/app/3384600/',
+  },
+  {
+    appId: 2828020,
+    title: 'Citystate Metropolis',
+    releaseDate: '2026년 12월 10일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2828020/202d4765edcc3372f2a406cee58d38cc63139d5a/header.jpg?t=1796869111',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2828020/e255b7abc67d7d9e5b6af3c262409f062b768161/ss_e255b7abc67d7d9e5b6af3c262409f062b768161.600x338.jpg?t=1796869111',
+    genres: ['인디', '시뮬레이션', '전략'],
+    steamUrl: 'https://store.steampowered.com/app/2828020/',
+  },
+  {
+    appId: 4824220,
+    title: 'Meltdown Crew',
+    releaseDate: '2026년 12월 10일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4824220/be20def0e7a94da0b6b512ed76841153554de996/header.jpg?t=1796826891',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4824220/5c3b1d404e462d72eaefdec0318064e11cde47fa/ss_5c3b1d404e462d72eaefdec0318064e11cde47fa.600x338.jpg?t=1796826891',
+    genres: ['액션', '시뮬레이션', '전략'],
+    steamUrl: 'https://store.steampowered.com/app/4824220/',
+  },
+  {
+    appId: 5246700,
+    title: 'Defilade',
+    releaseDate: '2026년 12월 15일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5246700/318c61bb0156ded3e25429d95f92d09a50b56f8c/header.jpg?t=1795706388',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5246700/dcdf6374da09a4a4caab50d65a958af6ec5d3d08/ss_dcdf6374da09a4a4caab50d65a958af6ec5d3d08.600x338.jpg?t=1795706388',
+    genres: ['전략', '앞서 해보기'],
+    steamUrl: 'https://store.steampowered.com/app/5246700/',
+  },
+  {
+    appId: 2799050,
+    title: 'Mourning Tide',
+    releaseDate: '2026년 12월 11일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2799050/16caf793c69b41fb6221589c99f20647af01fa3a/header.jpg?t=1796846736',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2799050/d5a037f6dbb0f1310ed9dc4b441db8636d218be2/ss_d5a037f6dbb0f1310ed9dc4b441db8636d218be2.600x338.jpg?t=1796846736',
+    genres: ['어드벤처'],
+    steamUrl: 'https://store.steampowered.com/app/2799050/',
+  },
+  {
+    appId: 3797790,
+    title: '심연의 세공사 (Abyssal Lapidary)',
+    releaseDate: '2026년 12월 9일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3797790/0317f192a4788b0e304605f2c5eae13b04deb011/header.jpg?t=1796728665',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3797790/a7e43b11743b6da9ec901dcb9795ab317e204bbb/ss_a7e43b11743b6da9ec901dcb9795ab317e204bbb.600x338.jpg?t=1796728665',
+    genres: ['인디', 'RPG', '시뮬레이션'],
+    steamUrl: 'https://store.steampowered.com/app/3797790/',
+  },
+  {
+    appId: 3216520,
+    title: 'Sandcastle',
+    releaseDate: '2026년 12월 15일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3216520/32a096d34be1472a135bf1cf2dfd60d1660f8f4a/header.jpg?t=1796490461',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3216520/405c05941c64dc93e574064e2dae1c061f9c51ef/ss_405c05941c64dc93e574064e2dae1c061f9c51ef.600x338.jpg?t=1796490461',
+    genres: ['캐주얼', '인디', '시뮬레이션'],
+    steamUrl: 'https://store.steampowered.com/app/3216520/',
+  },
+  {
+    appId: 2262630,
+    title: 'Wish Upon A Llama',
+    releaseDate: '2026년 12월 9일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2262630/b5c24badf75380c16ae29ff8e5181dfcf256f6b4/header.jpg?t=1796863277',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2262630/ss_c77428d0045d09a0363a75cf73296eba0d4c8f92.600x338.jpg?t=1796863277',
+    genres: ['캐주얼', '인디', 'RPG'],
+    steamUrl: 'https://store.steampowered.com/app/2262630/',
+  },
+  {
+    appId: 4452700,
+    title: 'STAGE TOUR',
+    releaseDate: '2026년 12월 10일',
+    headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4452700/7074777401ca32c928e7702567ee08c282ff7393/header.jpg?t=1796740266',
+    screenshotUrl: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4452700/c79468e2e515bcd2c90ee57f962ba4a1ee8394b4/ss_c79468e2e515bcd2c90ee57f962ba4a1ee8394b4.600x338.jpg?t=1796740266',
+    genres: ['액션'],
+    steamUrl: 'https://store.steampowered.com/app/4452700/',
+  },
+];
+
+// Seed Initial Community Data for Official Launch (with real Steam game screenshots)
 const initializeSeedData = () => {
   try {
     db.prepare(`DELETE FROM devlogs WHERE title = '하' AND content = '하'`).run();
+
+    const steamThumb = (idx: number) =>
+      VERIFIED_UPCOMING_STEAM_GAMES[idx % VERIFIED_UPCOMING_STEAM_GAMES.length].screenshotUrl;
 
     const ensureUser = (username: string, email: string): number => {
       const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username) as any;
@@ -225,7 +331,7 @@ const initializeSeedData = () => {
         '이번 주에는 보스 페이즈 전환 시 카메라 쉐이크(Camera Shake)와 히트스톱(Hit-stop) 프레임을 0.06초로 조정해 타격감을 대폭 끌어올렸습니다.\n\n특히 패링 성공 시 파티클 이펙트와 사운드 싱크를 맞추니 손맛이 훨씬 좋아졌네요! 모바일 조작감 피드백 환영합니다.',
         24,
         JSON.stringify(['Unity', 'C#', 'Action', 'Roguelike']),
-        ''
+        steamThumb(6)
       );
 
       const d2 = insertDevlog.run(
@@ -234,7 +340,7 @@ const initializeSeedData = () => {
         '모바일/저사양 환경에서도 프레임 드랍 없이 깔끔한 애니메이션풍 외곽선을 표현하기 위해 Post-Process 머티리얼 대신 Inverted Hull 방식과 노멀 맵 보정을 결합했습니다.\n\n드로우콜은 늘어나지만 셰이더 복잡도가 낮아져 평균 60FPS 방어에 성공했습니다!',
         19,
         JSON.stringify(['Unreal', 'Graphics', 'Shader']),
-        ''
+        steamThumb(0)
       );
 
       const d3 = insertDevlog.run(
@@ -243,7 +349,7 @@ const initializeSeedData = () => {
         '퇴근 후 2시간씩 반년 동안 만든 힐링 농장 시뮬레이션입니다. 타일맵 오토타일링 시스템과 계절별 날씨 변화(비, 눈, 반딧불이)까지 구현 완료했습니다.\n\n다음 주 데모 빌드 배포 전 UI 배치에 대한 의견을 듣고 싶습니다!',
         31,
         JSON.stringify(['Godot', 'PixelArt', 'Release']),
-        ''
+        steamThumb(8)
       );
 
       const d4 = insertDevlog.run(
@@ -252,7 +358,7 @@ const initializeSeedData = () => {
         '1. 검 베기 소리는 금속성 마찰음 + 짧은 바람 소리(White Noise Fade)를 겹치면 묵직해집니다.\n2. UI 버튼 클릭음은 피치(Pitch)를 ±5% 랜덤화하면 반복 피로도가 확 줄어듭니다.\n3. Asset Hub에 제가 직접 만든 8비트 효과음 팩도 공유해 두었으니 자유롭게 쓰세요!',
         15,
         JSON.stringify(['Audio', 'Tip', 'IndieDev']),
-        ''
+        steamThumb(9)
       );
 
       const insertComment = db.prepare(
@@ -261,12 +367,22 @@ const initializeSeedData = () => {
       insertComment.run(d1.lastInsertRowid, u2, '히트스톱 0.06초 디테일 너무 좋네요! 기대됩니다 🔥');
       insertComment.run(d1.lastInsertRowid, u4, '패링 타이밍 판정 프레임은 몇 프레임 정도로 잡으셨나요?');
       insertComment.run(d3.lastInsertRowid, u1, '색감이 진짜 따뜻하네요. 데모 나오면 꼭 플레이해보겠습니다!');
-    } else {
-      // Backfill sample thumbnails for existing seed posts if image_url is null
-      db.prepare(`UPDATE devlogs SET image_url = ? WHERE title LIKE '[DevLog #12]%' AND (image_url IS NULL OR image_url = '')`).run('');
-      db.prepare(`UPDATE devlogs SET image_url = ? WHERE title LIKE '언리얼 엔진 5%' AND (image_url IS NULL OR image_url = '')`).run('');
-      db.prepare(`UPDATE devlogs SET image_url = ? WHERE title LIKE 'Godot 4.3%' AND (image_url IS NULL OR image_url = '')`).run('');
-      db.prepare(`UPDATE devlogs SET image_url = ? WHERE title LIKE '인디 게임에서 무료로%' AND (image_url IS NULL OR image_url = '')`).run('');
+    }
+
+    const devlogThumbMigrations: Array<[string, string]> = [
+      ['[DevLog #12]%', steamThumb(6)],
+      ['언리얼 엔진 5%', steamThumb(0)],
+      ['Godot 4.3으로 1인 개발%', steamThumb(8)],
+      ['인디 게임에서 무료로%', steamThumb(9)],
+      ['[필독 가이드]%', steamThumb(2)],
+      ['Unity 6 오브젝트 풀링%', steamThumb(3)],
+      ['Unreal Engine 5 루멘%', steamThumb(5)],
+      ['Godot 4.3 멀티플레이어%', steamThumb(4)],
+    ];
+    for (const [titlePattern, realThumb] of devlogThumbMigrations) {
+      db.prepare(
+        `UPDATE devlogs SET image_url = ? WHERE title LIKE ? AND (image_url IS NULL OR image_url = '' OR image_url LIKE '%images.unsplash.com%')`
+      ).run(realThumb, titlePattern);
     }
 
     const assetCount = (db.prepare('SELECT COUNT(*) as count FROM assets').get() as any).count;
@@ -288,7 +404,7 @@ const initializeSeedData = () => {
         'https://gamedev-platform-expo-client.vercel.app',
         JSON.stringify(['2D', 'PixelArt', 'Tileset']),
         28,
-        ''
+        steamThumb(6)
       );
 
       insertAsset.run(
@@ -299,7 +415,7 @@ const initializeSeedData = () => {
         'https://gamedev-platform-expo-client.vercel.app',
         JSON.stringify(['3D', 'LowPoly', 'RPG']),
         22,
-        ''
+        steamThumb(7)
       );
 
       insertAsset.run(
@@ -310,7 +426,7 @@ const initializeSeedData = () => {
         'https://gamedev-platform-expo-client.vercel.app',
         JSON.stringify(['Audio', 'BGM', 'SFX']),
         35,
-        ''
+        steamThumb(9)
       );
 
       insertAsset.run(
@@ -321,7 +437,7 @@ const initializeSeedData = () => {
         'https://gamedev-platform-expo-client.vercel.app',
         JSON.stringify(['UI', 'HUD', 'Mobile']),
         17,
-        ''
+        steamThumb(1)
       );
 
       insertAsset.run(
@@ -332,7 +448,7 @@ const initializeSeedData = () => {
         'https://gamedev-platform-expo-client.vercel.app',
         JSON.stringify(['Code', 'Unity', 'C#']),
         41,
-        ''
+        steamThumb(4)
       );
     }
 
@@ -340,7 +456,6 @@ const initializeSeedData = () => {
     if (currentDevlogs < 8) {
       const u1 = ensureUser('PixelKnight', 'pixel@devground.io');
       const u2 = ensureUser('ShaderWizard', 'shader@devground.io');
-      const u3 = ensureUser('IndieSoundLab', 'sound@devground.io');
       const u4 = ensureUser('GodotCrafter', 'godot@devground.io');
       const insD = db.prepare('INSERT INTO devlogs (user_id, title, content, likes, tags, image_url) VALUES (?, ?, ?, ?, ?, ?)');
       insD.run(
@@ -349,7 +464,7 @@ const initializeSeedData = () => {
         '1인 개발자 및 소규모 인디팀이 스팀(Steam) 출시 전 반드시 챙겨야 할 체크리스트입니다.\n\n1. 캡슐 이미지(Header Capsule) 가독성 극대화\n2. 상점 설명란 최상단에 5초 이내 전투/핵심 루프 GIF 배치\n3. Steam Next Fest 참가 전 Itch.io 및 DevGround 웹데모 홍보관으로 초기 테스터 피드백 확보하기!',
         38,
         JSON.stringify(['쇼케이스', 'IndieDev', 'Release', 'Steam']),
-        ''
+        steamThumb(2)
       );
       insD.run(
         u2,
@@ -357,7 +472,7 @@ const initializeSeedData = () => {
         '탄막 슈팅이나 뱀서라이크(Vampire Survivors류) 게임에서 수백 개의 투사체와 몬스터를 생성할 때 Instantiate/Destroy 대신 UnityEngine.Pool.ObjectPool을 활용해 프레임 드랍을 0으로 만든 실전 최적화 과정입니다.\n\nAsset Hub의 Code 탭에 전체 C# 스크립트도 무료 공유해 두었습니다!',
         29,
         JSON.stringify(['Unity', 'C#', 'Optimization', 'Tip']),
-        ''
+        steamThumb(3)
       );
       insD.run(
         u2,
@@ -365,7 +480,7 @@ const initializeSeedData = () => {
         '언리얼 엔진 5로 3D 인디게임을 개발할 때 중저사양 그래픽카드(GTX 1660 / RTX 3050급)에서도 평균 60FPS를 유지하기 위한 TSR 업스케일링 및 루멘 글로벌 일루미네이션 품질 타협 옵션을 정리했습니다.',
         27,
         JSON.stringify(['Unreal', 'Graphics', 'Optimization']),
-        ''
+        steamThumb(5)
       );
       insD.run(
         u4,
@@ -373,7 +488,7 @@ const initializeSeedData = () => {
         '복잡한 네트워크 서버 코딩 없이 Godot 4 내장 ENetMultiplayerPeer와 MultiplayerSpawner, MultiplayerSynchronizer 노드만으로 스팀 P2P 멀티플레이를 구현한 개발일지입니다.',
         33,
         JSON.stringify(['Godot', 'Multiplayer', 'Tutorial']),
-        ''
+        steamThumb(4)
       );
     }
 
@@ -390,7 +505,7 @@ const initializeSeedData = () => {
         'https://gamedev-platform-expo-client.vercel.app',
         JSON.stringify(['2D', 'PixelArt', 'Boss', 'VFX']),
         34,
-        ''
+        steamThumb(6)
       );
       insA.run(
         u2,
@@ -400,8 +515,23 @@ const initializeSeedData = () => {
         'https://gamedev-platform-expo-client.vercel.app',
         JSON.stringify(['Code', 'Unity', 'C#', 'Optimization']),
         46,
-        ''
+        steamThumb(3)
       );
+    }
+
+    const assetThumbMigrations: Array<[string, string]> = [
+      ['16x16 다크 판타지%', steamThumb(6)],
+      ['로우폴리(Low-Poly)%', steamThumb(7)],
+      ['레트로 8비트%', steamThumb(9)],
+      ['모바일 게임용 뉴모피즘%', steamThumb(1)],
+      ['Unity 2D 플랫포머%', steamThumb(4)],
+      ['2D 도트 보스%', steamThumb(6)],
+      ['Unity 범용 오브젝트 풀%', steamThumb(3)],
+    ];
+    for (const [titlePattern, realThumb] of assetThumbMigrations) {
+      db.prepare(
+        `UPDATE assets SET image_url = ? WHERE title LIKE ? AND (image_url IS NULL OR image_url = '' OR image_url LIKE '%images.unsplash.com%')`
+      ).run(realThumb, titlePattern);
     }
 
   } catch (err) {
@@ -446,6 +576,74 @@ app.get('/api/stats', (_req, res) => {
     },
     users,
   });
+});
+
+let steamUpcomingCache: { ts: number; games: SteamUpcomingGame[] } = { ts: 0, games: [] };
+const STEAM_CACHE_TTL_MS = 30 * 60 * 1000;
+const BLOCKED_TITLE_RE = /(hitler|nazi|lusty|음란|nsfw|hentai|porn|erotic|sexy|sex)/i;
+
+app.get('/api/steam/upcoming', async (_req, res) => {
+  try {
+    if (steamUpcomingCache.games.length > 0 && Date.now() - steamUpcomingCache.ts < STEAM_CACHE_TTL_MS) {
+      return res.json({ source: 'cache', games: steamUpcomingCache.games });
+    }
+    const searchRes = await axios.get(
+      'https://store.steampowered.com/search/results/?query&start=0&count=18&dynamic_data=&sort_by=_ASC&filter=popularcomingsoon&category1=998&json=1',
+      { timeout: 5000 }
+    );
+    const items: Array<{ name?: string; logo?: string }> = Array.isArray(searchRes.data?.items)
+      ? searchRes.data.items
+      : [];
+    const candidateIds: number[] = [];
+    for (const item of items) {
+      const title = String(item?.name || '').trim();
+      if (!title || BLOCKED_TITLE_RE.test(title)) continue;
+      const m = String(item?.logo || '').match(/\/steam\/apps\/(\d+)\//);
+      if (m && m[1]) {
+        const appId = Number(m[1]);
+        if (!candidateIds.includes(appId)) candidateIds.push(appId);
+      }
+      if (candidateIds.length >= 8) break;
+    }
+
+    const fetched = await Promise.all(
+      candidateIds.map(async (appId): Promise<SteamUpcomingGame | null> => {
+        try {
+          const detailRes = await axios.get(
+            `https://store.steampowered.com/api/appdetails?appids=${appId}&l=koreana`,
+            { timeout: 3500 }
+          );
+          const data = detailRes.data?.[String(appId)]?.data;
+          if (!data || !data.name || BLOCKED_TITLE_RE.test(String(data.name))) return null;
+          const shot = data.screenshots?.[0]?.path_thumbnail || data.screenshots?.[0]?.path_full || data.header_image;
+          if (!shot) return null;
+          return {
+            appId,
+            title: String(data.name),
+            releaseDate: String(data.release_date?.date || '출시 예정'),
+            headerImage: String(data.header_image || shot),
+            screenshotUrl: String(shot),
+            genres: Array.isArray(data.genres) ? data.genres.slice(0, 3).map((g: any) => String(g.description)) : ['인디'],
+            steamUrl: `https://store.steampowered.com/app/${appId}/`,
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const liveGames = fetched.filter((g): g is SteamUpcomingGame => Boolean(g));
+    const seenIds = new Set(liveGames.map((g) => g.appId));
+    const merged = [
+      ...liveGames,
+      ...VERIFIED_UPCOMING_STEAM_GAMES.filter((g) => !seenIds.has(g.appId)),
+    ].slice(0, 10);
+
+    steamUpcomingCache = { ts: Date.now(), games: merged };
+    return res.json({ source: liveGames.length > 0 ? 'steam_live' : 'verified_fallback', games: merged });
+  } catch {
+    return res.json({ source: 'verified_fallback', games: VERIFIED_UPCOMING_STEAM_GAMES });
+  }
 });
 
 db.exec(`
@@ -539,7 +737,7 @@ try {
       'PixelKnight',
       'Unity WebGL',
       'https://itch.io/games/html5',
-      '',
+      VERIFIED_UPCOMING_STEAM_GAMES[6].screenshotUrl,
       '설치 없이 브라우저에서 바로 즐길 수 있는 2D 도트 액션 로그라이크 데모 홈페이지입니다.'
     );
     ins.run(
@@ -547,7 +745,7 @@ try {
       'GodotCrafter',
       'Godot 4.3',
       'https://godotengine.org/showcase/',
-      '',
+      VERIFIED_UPCOMING_STEAM_GAMES[8].screenshotUrl,
       '1인 개발 힐링 농장 시뮬레이션 공식 홈페이지 및 개발 로드맵 소개 페이지입니다.'
     );
     ins.run(
@@ -555,9 +753,19 @@ try {
       'ShaderWizard',
       'Unreal 5',
       'https://store.steampowered.com/indie',
-      '',
+      VERIFIED_UPCOMING_STEAM_GAMES[0].screenshotUrl,
       '카툰 렌더링 스타일리시 액션 신작 공식 스토어 및 트레일러 홈페이지입니다.'
     );
+  }
+  const showcaseMigrations: Array<[string, string]> = [
+    ['Shadow Dungeon%', VERIFIED_UPCOMING_STEAM_GAMES[6].screenshotUrl],
+    ['Cozy Pixel Valley%', VERIFIED_UPCOMING_STEAM_GAMES[8].screenshotUrl],
+    ['Cel-Shader Arena%', VERIFIED_UPCOMING_STEAM_GAMES[0].screenshotUrl],
+  ];
+  for (const [titlePattern, realThumb] of showcaseMigrations) {
+    db.prepare(
+      `UPDATE game_showcases SET thumbnail_url = ? WHERE title LIKE ? AND (thumbnail_url IS NULL OR thumbnail_url = '' OR thumbnail_url LIKE '%images.unsplash.com%')`
+    ).run(realThumb, titlePattern);
   }
 } catch {}
 
