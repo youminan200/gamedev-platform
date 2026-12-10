@@ -3719,6 +3719,8 @@ try {
   }
 } catch { }
 
+try { db.exec("ALTER TABLE users ADD COLUMN equipped_badge TEXT DEFAULT '';"); } catch {}
+
 const getProjectPrivacy = (projectTitle: string, fallbackOwner: string) => {
   const row: any = db.prepare('SELECT * FROM project_settings WHERE project_title = ?').get(projectTitle);
   return {
@@ -3727,6 +3729,22 @@ const getProjectPrivacy = (projectTitle: string, fallbackOwner: string) => {
     owner_username: String(row?.owner_username || fallbackOwner || ''),
   };
 };
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS project_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_title TEXT NOT NULL,
+    member_username TEXT NOT NULL,
+    role TEXT NOT NULL,
+    added_by TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(project_title, member_username)
+  );
+`);
+
+const getProjectMembers = (projectTitle: string) =>
+  db.prepare('SELECT id, member_username, role, added_by, created_at FROM project_members WHERE project_title = ? ORDER BY id ASC').all(projectTitle)
+    .map((m: any) => ({ ...m, id: String(m.id) }));
 
 const getRoadmapForProject = (projectTitle: string) => {
   const rows = db.prepare('SELECT * FROM project_roadmap WHERE project_title = ? ORDER BY votes DESC, id DESC').all(projectTitle) as any[];
@@ -3795,15 +3813,18 @@ app.get('/api/projects', optionalAuthenticateToken, (req: any, res: any) => {
     .map((proj) => {
       const privacy = getProjectPrivacy(proj.title, proj.author);
       const isOwner = Boolean(viewer && (viewer === proj.author || viewer === privacy.owner_username));
+      const members = getProjectMembers(proj.title);
+      const isMember = Boolean(viewer && members.some((m: any) => m.member_username === viewer));
       const gb = db.prepare('SELECT COUNT(*) as c FROM project_guestbook WHERE project_title = ?').get(proj.title) as any;
       return {
         ...proj,
         guestbook_count: Number(gb?.c || 0),
         is_private: privacy.is_private,
         is_owner: isOwner,
+        is_member: isMember,
       };
     })
-    .filter((proj) => !proj.is_private || proj.is_owner);
+    .filter((proj) => !proj.is_private || proj.is_owner || proj.is_member);
   res.json(projects);
 });
 
@@ -3832,12 +3853,14 @@ app.get('/api/projects/:title', optionalAuthenticateToken, (req: any, res: any) 
   const privacy = getProjectPrivacy(title, first.author);
   const viewer = String(req.user?.username || '').trim();
   const isOwner = Boolean(viewer && (viewer === first.author || viewer === privacy.owner_username));
+  const members = getProjectMembers(title);
+  const isMember = Boolean(viewer && members.some((m: any) => m.member_username === viewer));
   const suppliedCode = String(req.query?.code || '').trim();
   const codeGranted = Boolean(privacy.access_code && suppliedCode && suppliedCode === privacy.access_code);
 
-  if (privacy.is_private && !isOwner && !codeGranted) {
+  if (privacy.is_private && !isOwner && !isMember && !codeGranted) {
     return res.status(403).json({
-      error: '비공개 프로젝트입니다. 제작자 계정으로 로그인하거나 초대 코드를 입력해 주세요.',
+      error: '비공개 프로젝트입니다. 제작자·팀 멤버 로그인 또는 초대 코드를 입력해 주세요.',
       is_private: true,
       requires_code: Boolean(privacy.access_code),
     });
@@ -3880,6 +3903,7 @@ app.get('/api/projects/:title', optionalAuthenticateToken, (req: any, res: any) 
     guestbook,
     roadmap,
     releases,
+    members,
     issue_stats: { total: Number(issueRow?.total || 0), fixed: Number(issueRow?.fixed || 0) },
   });
 });
@@ -4598,6 +4622,280 @@ app.get('/api/admin/backup', (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.send(JSON.stringify(snapshot, null, 2));
+});
+
+// ── Wave 13: Project Team Members, Developer Achievements (12 Badges) & Check-In, Code Q&A Solver Board ──
+db.exec(`
+  CREATE TABLE IF NOT EXISTS user_checkins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    note TEXT,
+    checkin_date TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, checkin_date)
+  );
+
+  CREATE TABLE IF NOT EXISTS qna_questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    engine TEXT DEFAULT 'Unity',
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    code_snippet TEXT,
+    author TEXT NOT NULL,
+    accepted_answer_id INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS qna_answers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_id INTEGER NOT NULL,
+    author TEXT NOT NULL,
+    body TEXT NOT NULL,
+    code_snippet TEXT,
+    is_accepted INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+try {
+  const qCnt = (db.prepare('SELECT COUNT(*) as c FROM qna_questions').get() as any).c;
+  if (qCnt === 0) {
+    const q1 = db.prepare('INSERT INTO qna_questions (engine, title, body, code_snippet, author) VALUES (?, ?, ?, ?, ?)').run(
+      'Unity',
+      'Unity 6 WebGL 빌드 시 한글 폰트 깨짐 & 메모리 부족(Out of Memory) 해결법',
+      'URP 2D 프로젝트를 WebGL로 빌드했는데 한국어 텍스트가 □□□로 깨지고 256MB에서 크래시가 납니다.',
+      'PlayerSettings.WebGL.memorySize = 512;\n// TextMeshPro Atlas에서 Korean Hangul Syllables (AC00-D7AF) 포함 필요',
+      'PixelKnight'
+    );
+    const a1 = db.prepare('INSERT INTO qna_answers (question_id, author, body, code_snippet, is_accepted) VALUES (?, ?, ?, ?, 1)').run(
+      q1.lastInsertRowid,
+      'ShaderWizard',
+      '1) Window -> TextMeshPro -> Font Asset Creator에서 Pretendard .ttf로 Character Sequence AC00-D7A3 범위를 구워주세요.\n2) Publishing Settings에서 Compression Format = Disabled(또는 Gzip) + Decompression Fallback을 켜면 메모리 크래시도 함께 잡힙니다.',
+      '// Player Settings > Publishing Settings > Decompression Fallback = true'
+    );
+    db.prepare('UPDATE qna_questions SET accepted_answer_id = ? WHERE id = ?').run(a1.lastInsertRowid, q1.lastInsertRowid);
+
+    db.prepare('INSERT INTO qna_questions (engine, title, body, code_snippet, author) VALUES (?, ?, ?, ?, ?)').run(
+      'Godot',
+      'Godot 4.3 MultiplayerSynchronizer에서 클라이언트 위치 보간(Jitter) 없애기',
+      '네트워크 동기화 주기를 20Hz로 줄였더니 2P 캐릭터가 뚝뚝 끊겨 보입니다. 보간 처리 패턴 공유 부탁드립니다.',
+      'func _physics_process(delta):\n    global_position = global_position.lerp(synced_pos, 15.0 * delta)',
+      'GodotCrafter'
+    );
+    db.prepare('INSERT INTO qna_questions (engine, title, body, code_snippet, author) VALUES (?, ?, ?, ?, ?)').run(
+      'Unreal',
+      'Unreal 5 Lumen 환경에서 GTX 1660 / 스팀덱 60FPS 방어 콘솔 변수 추천',
+      '인디 3D 던전 게임인데 중저사양 GPU에서 프레임을 안정적으로 확보할 수 있는 세팅이 궁금합니다.',
+      'r.Lumen.Reflections.Allow 0\nr.Shadow.Virtual.Enable 0',
+      'NeonSlime'
+    );
+  }
+} catch {}
+
+app.post('/api/projects/:title/members', authenticateToken, (req: any, res: any) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  const memberUsername = String(req.body?.member_username || '').trim().replace(/^@/, '').slice(0, 40);
+  const role = String(req.body?.role || '팀원').trim().slice(0, 32) || '팀원';
+  if (!title || !memberUsername) return res.status(400).json({ error: '초대할 팀원 @닉네임을 입력해 주세요.' });
+
+  const ownerRow: any = db.prepare(`
+    SELECT u.username as author
+    FROM devlogs d JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ? ORDER BY d.id DESC LIMIT 1
+  `).get(title);
+  if (!ownerRow || ownerRow.author !== req.user.username) {
+    return res.status(403).json({ error: '프로젝트 리더만 공동 제작자를 등록할 수 있습니다.' });
+  }
+
+  db.prepare(`
+    INSERT INTO project_members (project_title, member_username, role, added_by)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(project_title, member_username) DO UPDATE SET role = excluded.role
+  `).run(title, memberUsername, role, req.user.username);
+
+  try {
+    const targetUser: any = db.prepare('SELECT id FROM users WHERE username = ?').get(memberUsername);
+    if (targetUser) {
+      createNotification(
+        targetUser.id,
+        req.user.id,
+        'project_member_added',
+        `👥 @${req.user.username}님이 [${title}] 프로젝트의 [${role}] 팀 멤버로 등록했습니다!`,
+        'devlog',
+        1
+      );
+    }
+  } catch {}
+
+  res.status(201).json(getProjectMembers(title));
+});
+
+app.delete('/api/projects/:title/members/:memberUsername', authenticateToken, (req: any, res: any) => {
+  const title = decodeURIComponent(String(req.params.title || '')).trim();
+  const memberUsername = decodeURIComponent(String(req.params.memberUsername || '')).trim();
+  const ownerRow: any = db.prepare(`
+    SELECT u.username as author
+    FROM devlogs d JOIN users u ON d.user_id = u.id
+    WHERE TRIM(COALESCE(d.series_title, '')) = ? ORDER BY d.id DESC LIMIT 1
+  `).get(title);
+  if (!ownerRow || ownerRow.author !== req.user.username) {
+    return res.status(403).json({ error: '프로젝트 리더만 팀 멤버를 삭제할 수 있습니다.' });
+  }
+  db.prepare('DELETE FROM project_members WHERE project_title = ? AND member_username = ?').run(title, memberUsername);
+  res.json(getProjectMembers(title));
+});
+
+// Developer Achievements (12 Badges) + Daily Check-In
+app.get('/api/users/:username/achievements', (req, res) => {
+  const username = String(req.params.username || '').trim();
+  const user: any = db.prepare("SELECT id, username, COALESCE(equipped_badge, '') as equipped_badge FROM users WHERE username = ?").get(username);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  const devlogCount = Number((db.prepare('SELECT COUNT(*) as c FROM devlogs WHERE user_id = ?').get(user.id) as any)?.c || 0);
+  const totalLikes = Number((db.prepare('SELECT COALESCE(SUM(likes), 0) as s FROM devlogs WHERE user_id = ?').get(user.id) as any)?.s || 0);
+  const assetCount = Number((db.prepare('SELECT COUNT(*) as c FROM assets WHERE user_id = ?').get(user.id) as any)?.c || 0);
+  const demoCount = Number((db.prepare("SELECT COUNT(*) as c FROM devlogs WHERE user_id = ? AND TRIM(COALESCE(demo_url, '')) != ''").get(user.id) as any)?.c || 0);
+  const steamCount = Number((db.prepare("SELECT COUNT(*) as c FROM devlogs WHERE user_id = ? AND TRIM(COALESCE(steam_app_id, '')) != ''").get(user.id) as any)?.c || 0);
+  const qaFixedCount = Number((db.prepare("SELECT COUNT(*) as c FROM qa_issues WHERE reporter = ? AND status = 'fixed'").get(username) as any)?.c || 0);
+  const releaseCount = Number((db.prepare('SELECT COUNT(*) as c FROM project_releases WHERE author = ?').get(username) as any)?.c || 0);
+  const qnaAcceptedCount = Number((db.prepare('SELECT COUNT(*) as c FROM qna_answers WHERE author = ? AND is_accepted = 1').get(username) as any)?.c || 0);
+  const checkinCount = Number((db.prepare('SELECT COUNT(*) as c FROM user_checkins WHERE user_id = ?').get(user.id) as any)?.c || 0);
+  const followingCount = Number((db.prepare('SELECT COUNT(*) as c FROM user_follows WHERE follower_id = ?').get(user.id) as any)?.c || 0);
+
+  const badges = [
+    { id: 'first_devlog', icon: '📝', label: '첫 개발일지 돌파', desc: '첫 번째 개발일지 작성 완료', unlocked: devlogCount >= 1 },
+    { id: 'prolific_dev', icon: '📚', label: '연재 마스터', desc: '개발일지 5편 이상 작성', unlocked: devlogCount >= 5 },
+    { id: 'crowd_favorite', icon: '❤️', label: '응원 수집가', desc: '누적 좋아요 10개 이상 달성', unlocked: totalLikes >= 10 },
+    { id: 'asset_smith', icon: '🧊', label: '에셋 대장장이', desc: 'Asset Forge에 무료 에셋 1개 이상 공유', unlocked: assetCount >= 1 },
+    { id: 'playable_dev', icon: '🎮', label: '웹 데모 출시자', desc: '브라우저 WebGL 데모 링크 등록', unlocked: demoCount >= 1 },
+    { id: 'steam_challenger', icon: '🚂', label: '스팀 도전자', desc: 'Steam 위시리스트 App ID 연동', unlocked: steamCount >= 1 },
+    { id: 'qa_hunter', icon: '🐛', label: 'QA 버그 헌터', desc: '제보한 QA 티켓 패치완료 채택', unlocked: qaFixedCount >= 1 },
+    { id: 'release_captain', icon: '🚀', label: '빌드 릴리즈 선장', desc: '프로젝트 허브 버전 빌드 배포', unlocked: releaseCount >= 1 },
+    { id: 'code_mentor', icon: '🧠', label: '코드 해결사', desc: 'Q&A 해결소에서 답변 채택 1회 이상', unlocked: qnaAcceptedCount >= 1 },
+    { id: 'daily_builder', icon: '⚡', label: '오늘의 개발 출석', desc: '일일 개발 체크인 1회 이상 완료', unlocked: checkinCount >= 1 },
+    { id: 'streak_fighter', icon: '🔥', label: '성실 개발자', desc: '일일 개발 체크인 3일 이상 누적', unlocked: checkinCount >= 3 },
+    { id: 'community_ally', icon: '⭐', label: '인디 네트워커', desc: '동료 크리에이터 1명 이상 팔로우', unlocked: followingCount >= 1 },
+  ];
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const recentCheckins = db.prepare('SELECT id, note, checkin_date, created_at FROM user_checkins WHERE user_id = ? ORDER BY id DESC LIMIT 14').all(user.id)
+    .map((c: any) => ({ ...c, id: String(c.id) }));
+
+  res.json({
+    username: user.username,
+    equippedBadge: user.equipped_badge || '',
+    unlockedCount: badges.filter((b) => b.unlocked).length,
+    totalCount: badges.length,
+    badges,
+    recentCheckins,
+    checkedInToday: recentCheckins.some((c: any) => c.checkin_date === todayIso),
+  });
+});
+
+app.patch('/api/users/me/badge', authenticateToken, (req: any, res: any) => {
+  const badge = String(req.body?.badge || '').trim().slice(0, 36);
+  db.prepare('UPDATE users SET equipped_badge = ? WHERE id = ?').run(badge, req.user.id);
+  res.json({ ok: true, equippedBadge: badge });
+});
+
+app.post('/api/users/me/checkin', authenticateToken, (req: any, res: any) => {
+  const note = String(req.body?.note || '오늘도 1커밋 완료!').trim().slice(0, 140) || '오늘도 1커밋 완료!';
+  const todayIso = new Date().toISOString().slice(0, 10);
+  db.prepare(`
+    INSERT INTO user_checkins (user_id, note, checkin_date)
+    VALUES (?, ?, ?)
+    ON CONFLICT(user_id, checkin_date) DO UPDATE SET note = excluded.note
+  `).run(req.user.id, note, todayIso);
+  res.status(201).json({ ok: true, checkin_date: todayIso, note });
+});
+
+// GameDev Code & Error Q&A Solver Board
+const formatQnaQuestion = (row: any) => {
+  const answers = db.prepare('SELECT * FROM qna_answers WHERE question_id = ? ORDER BY is_accepted DESC, id ASC').all(row.id)
+    .map((a: any) => ({ ...a, id: String(a.id), question_id: String(a.question_id), is_accepted: Boolean(a.is_accepted) }));
+  return {
+    ...row,
+    id: String(row.id),
+    accepted_answer_id: row.accepted_answer_id ? String(row.accepted_answer_id) : null,
+    answers,
+  };
+};
+
+app.get('/api/qna', (req, res) => {
+  const engine = String(req.query?.engine || '').trim();
+  const rows = engine && engine !== '전체'
+    ? (db.prepare('SELECT * FROM qna_questions WHERE engine = ? ORDER BY id DESC LIMIT 40').all(engine) as any[])
+    : (db.prepare('SELECT * FROM qna_questions ORDER BY id DESC LIMIT 40').all() as any[]);
+  res.json(rows.map(formatQnaQuestion));
+});
+
+app.post('/api/qna', (req, res) => {
+  const engine = String(req.body?.engine || 'Unity').trim().slice(0, 24);
+  const title = String(req.body?.title || '').trim().slice(0, 140);
+  const body = String(req.body?.body || '').trim().slice(0, 1200);
+  const codeSnippet = String(req.body?.code_snippet || '').trim().slice(0, 2000);
+  const author = String(req.body?.author || 'Creator').trim().slice(0, 40) || 'Creator';
+  if (!title || !body) return res.status(400).json({ error: '질문 제목과 내용을 입력해 주세요.' });
+
+  db.prepare('INSERT INTO qna_questions (engine, title, body, code_snippet, author) VALUES (?, ?, ?, ?, ?)').run(
+    engine,
+    title,
+    body,
+    codeSnippet || null,
+    author
+  );
+  const rows = db.prepare('SELECT * FROM qna_questions ORDER BY id DESC LIMIT 40').all() as any[];
+  res.status(201).json(rows.map(formatQnaQuestion));
+});
+
+app.post('/api/qna/:id/answers', (req, res) => {
+  const qId = Number(req.params.id);
+  const qRow: any = db.prepare('SELECT * FROM qna_questions WHERE id = ?').get(qId);
+  if (!qRow) return res.status(404).json({ error: 'Question not found' });
+
+  const author = String(req.body?.author || 'Solver').trim().slice(0, 40) || 'Solver';
+  const body = String(req.body?.body || '').trim().slice(0, 1200);
+  const codeSnippet = String(req.body?.code_snippet || '').trim().slice(0, 2000);
+  if (!body) return res.status(400).json({ error: '답변 내용을 입력해 주세요.' });
+
+  db.prepare('INSERT INTO qna_answers (question_id, author, body, code_snippet) VALUES (?, ?, ?, ?)').run(
+    qId,
+    author,
+    body,
+    codeSnippet || null
+  );
+
+  try {
+    const qUser: any = db.prepare('SELECT id FROM users WHERE username = ?').get(qRow.author);
+    if (qUser) {
+      createNotification(qUser.id, 0, 'qna_answer', `🧠 @${author}님이 Q&A 질문 [${qRow.title.slice(0, 36)}]에 해결 답변을 달았습니다!`, 'devlog', 1);
+    }
+  } catch {}
+
+  const updated = db.prepare('SELECT * FROM qna_questions WHERE id = ?').get(qId);
+  res.status(201).json({ ok: true, question: formatQnaQuestion(updated) });
+});
+
+app.post('/api/qna/:id/accept/:answerId', (req, res) => {
+  const qId = Number(req.params.id);
+  const aId = Number(req.params.answerId);
+  const qRow: any = db.prepare('SELECT * FROM qna_questions WHERE id = ?').get(qId);
+  const aRow: any = db.prepare('SELECT * FROM qna_answers WHERE id = ? AND question_id = ?').get(aId, qId);
+  if (!qRow || !aRow) return res.status(404).json({ error: 'Question or answer not found' });
+
+  db.prepare('UPDATE qna_answers SET is_accepted = 0 WHERE question_id = ?').run(qId);
+  db.prepare('UPDATE qna_answers SET is_accepted = 1 WHERE id = ?').run(aId);
+  db.prepare('UPDATE qna_questions SET accepted_answer_id = ? WHERE id = ?').run(aId, qId);
+
+  try {
+    const aUser: any = db.prepare('SELECT id FROM users WHERE username = ?').get(aRow.author);
+    if (aUser) {
+      createNotification(aUser.id, 0, 'qna_accepted', `✅ Q&A [${qRow.title.slice(0, 36)}]에서 회원님의 답변이 채택되었습니다!`, 'devlog', 1);
+    }
+  } catch {}
+
+  const updated = db.prepare('SELECT * FROM qna_questions WHERE id = ?').get(qId);
+  res.json({ ok: true, question: formatQnaQuestion(updated) });
 });
 
 app.post('/api/projects/:title/guestbook', (req, res) => {

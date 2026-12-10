@@ -4,6 +4,7 @@ import { Theme } from '../theme';
 import { ApiClient } from '../api/ApiClient';
 import { NeumorphView } from '../components/NeumorphView';
 import { DevStreakHeatmap } from '../components/DevStreakHeatmap';
+import { AchievementsModal } from '../components/AchievementsModal';
 import { UserProfile } from '../models/DevLog';
 
 interface Props {
@@ -54,10 +55,13 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
   const [patchFormat, setPatchFormat] = useState<'STEAM_BBCODE' | 'MARKDOWN'>('STEAM_BBCODE');
   const [patchCopied, setPatchCopied] = useState<boolean>(false);
   const [storageHealth, setStorageHealth] = useState<any | null>(null);
+  const [achievementsOpen, setAchievementsOpen] = useState<boolean>(false);
+  const [achieveData, setAchieveData] = useState<any | null>(null);
 
   useEffect(() => {
     fetchProfile();
     ApiClient.getStorageHealth().then(setStorageHealth).catch(() => {});
+    ApiClient.getUserAchievements(username).then(setAchieveData).catch(() => {});
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         const saved = window.localStorage.getItem(`devground_idcard_${username}`);
@@ -396,6 +400,36 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
 
       {/* 🟩 Wave 8 Feature 2: Real DB Dev Streak & 12-Week Activity Heatmap */}
       <DevStreakHeatmap username={username} />
+
+      {/* 🏅 Wave 13 Feature 2: Achievements (12 Badges) & Daily Check-In */}
+      <NeumorphView
+        radius={12}
+        style={{
+          marginHorizontal: 16,
+          marginBottom: 16,
+          padding: 13,
+          backgroundColor: Theme.colors.surface,
+          borderWidth: 1,
+          borderColor: '#F59E0B',
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <View>
+            <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#FBBF24', fontFamily: 'monospace' }}>
+              🏅 업적 도감 ({achieveData ? `${achieveData.unlockedCount}/${achieveData.totalCount}` : '0/12'}) & 일일 개발 체크인
+            </Text>
+            <Text style={{ fontSize: 11, color: Theme.colors.textLight, marginTop: 2 }}>
+              {achieveData?.equippedBadge ? `✨ 장착 중 대표 뱃지: ${achieveData.equippedBadge}` : '대표 업적 뱃지를 장착하고 매일 개발 출석을 남겨보세요.'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => setAchievementsOpen(true)}
+            style={{ backgroundColor: '#F59E0B', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 7 }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>🏅 도감·출석 열기</Text>
+          </TouchableOpacity>
+        </View>
+      </NeumorphView>
 
       {/* 🏷️ Wave 12 Feature 3: GitHub README Live SVG Creator Badge */}
       <NeumorphView
@@ -1061,6 +1095,14 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
           </View>
         </View>
       </Modal>
+      <AchievementsModal
+        visible={achievementsOpen}
+        username={username}
+        onClose={() => setAchievementsOpen(false)}
+        onBadgeUpdated={() => {
+          ApiClient.getUserAchievements(username).then(setAchieveData).catch(() => {});
+        }}
+      />
     </View>
   );
 };

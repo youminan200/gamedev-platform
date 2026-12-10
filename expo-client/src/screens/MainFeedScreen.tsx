@@ -26,6 +26,10 @@ import { DialogueStudioModal } from '../components/DialogueStudioModal';
 import { DevSprintModal } from '../components/DevSprintModal';
 import { GameHudStudioModal } from '../components/GameHudStudioModal';
 import { IndieRevenueTaxModal } from '../components/IndieRevenueTaxModal';
+import { LevelBlueprintModal } from '../components/LevelBlueprintModal';
+import { AchievementsModal } from '../components/AchievementsModal';
+import { DiscoveryFeedModal } from '../components/DiscoveryFeedModal';
+import { DevQnaModal } from '../components/DevQnaModal';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -77,6 +81,10 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [devSprintOpen, setDevSprintOpen] = useState<boolean>(false);
   const [hudStudioOpen, setHudStudioOpen] = useState<boolean>(false);
   const [revenueTaxOpen, setRevenueTaxOpen] = useState<boolean>(false);
+  const [levelEditorOpen, setLevelEditorOpen] = useState<boolean>(false);
+  const [achievementsOpen, setAchievementsOpen] = useState<boolean>(false);
+  const [discoveryOpen, setDiscoveryOpen] = useState<boolean>(false);
+  const [qnaOpen, setQnaOpen] = useState<boolean>(false);
   const [weeklyRankMap, setWeeklyRankMap] = useState<Record<string, number>>({});
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => ApiClient.getBookmarks('devlog'));
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -1671,6 +1679,12 @@ public class EnemyFollowOptimized : MonoBehaviour
               >
                 <Text style={[styles.quietActionText, { color: '#FB923C' }]}>⏱️ 스프린트·뽀모도로</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setLevelEditorOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#00E5FF' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#00E5FF' }]}>🗺️ 레벨 에디터</Text>
+              </TouchableOpacity>
             </View>
           )}
 
@@ -1747,6 +1761,24 @@ public class EnemyFollowOptimized : MonoBehaviour
                 style={[styles.quietAction, { borderColor: '#22C55E' }]}
               >
                 <Text style={[styles.quietActionText, { color: '#4ADE80' }]}>💰 실수령액·계약서</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setDiscoveryOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#FF6B2C' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#FB923C' }]}>🎬 빠른 탐색</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setQnaOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#38BDF8' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#38BDF8' }]}>🧠 Q&A 해결소</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setLauncherMenu(null); setAchievementsOpen(true); }}
+                style={[styles.quietAction, { borderColor: '#F59E0B' }]}
+              >
+                <Text style={[styles.quietActionText, { color: '#FBBF24' }]}>🏅 업적·출석체크</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -7201,6 +7233,32 @@ public class EnemyFollowOptimized : MonoBehaviour
         visible={revenueTaxOpen}
         onClose={() => setRevenueTaxOpen(false)}
       />
+      <LevelBlueprintModal
+        visible={levelEditorOpen}
+        onClose={() => setLevelEditorOpen(false)}
+        onSendToDevLog={() => {
+          if (onOpenPostingWithDraft) onOpenPostingWithDraft();
+          else onPostClick();
+        }}
+      />
+      <AchievementsModal
+        visible={achievementsOpen}
+        username={username}
+        onClose={() => setAchievementsOpen(false)}
+        onAuthClick={onAuthClick}
+      />
+      <DiscoveryFeedModal
+        visible={discoveryOpen}
+        logs={visibleLogs}
+        onClose={() => setDiscoveryOpen(false)}
+        onDevLogClick={onDevLogClick}
+      />
+      <DevQnaModal
+        visible={qnaOpen}
+        username={username}
+        onClose={() => setQnaOpen(false)}
+        onAuthClick={onAuthClick}
+      />
       <CommandPaletteModal
         visible={cmdPaletteOpen}
         onClose={() => setCmdPaletteOpen(false)}
@@ -7224,6 +7282,10 @@ public class EnemyFollowOptimized : MonoBehaviour
         onOpenDevSprint={() => setDevSprintOpen(true)}
         onOpenHudStudio={() => setHudStudioOpen(true)}
         onOpenRevenueTax={() => setRevenueTaxOpen(true)}
+        onOpenLevelEditor={() => setLevelEditorOpen(true)}
+        onOpenAchievements={() => setAchievementsOpen(true)}
+        onOpenDiscovery={() => setDiscoveryOpen(true)}
+        onOpenQna={() => setQnaOpen(true)}
         onOpenSteamGrowth={() => setSteamGrowthOpen(true)}
         onToggleTheme={handleToggleTheme}
       />

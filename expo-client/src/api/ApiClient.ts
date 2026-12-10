@@ -1436,6 +1436,118 @@ export const ApiClient = {
       return null;
     }
   },
+
+  // ── Wave 13: Project Team Members, Achievements & Daily Check-In, Code Q&A Solver ──
+  addProjectMember: async (title: string, member_username: string, role: string): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/projects/${encodeURIComponent(title)}/members`, {
+      method: 'POST',
+      headers: ApiClient.getHeaders(),
+      body: JSON.stringify({ member_username, role }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '팀 멤버 등록 실패');
+    return body;
+  },
+
+  removeProjectMember: async (title: string, memberUsername: string): Promise<any[]> => {
+    const response = await fetch(
+      `${BASE_URL}/projects/${encodeURIComponent(title)}/members/${encodeURIComponent(memberUsername)}`,
+      {
+        method: 'DELETE',
+        headers: ApiClient.getHeaders(),
+      }
+    );
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '팀 멤버 삭제 실패');
+    return body;
+  },
+
+  getUserAchievements: async (username: string): Promise<any | null> => {
+    try {
+      const response = await fetch(`${BASE_URL}/users/${encodeURIComponent(username)}/achievements`);
+      if (!response.ok) return null;
+      return await response.json();
+    } catch {
+      return null;
+    }
+  },
+
+  equipBadge: async (badge: string): Promise<{ ok: boolean; equippedBadge: string }> => {
+    const response = await fetch(`${BASE_URL}/users/me/badge`, {
+      method: 'PATCH',
+      headers: ApiClient.getHeaders(),
+      body: JSON.stringify({ badge }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '대표 뱃지 장착 실패');
+    return body;
+  },
+
+  postDailyCheckin: async (note: string): Promise<{ ok: boolean; checkin_date: string; note: string }> => {
+    const response = await fetch(`${BASE_URL}/users/me/checkin`, {
+      method: 'POST',
+      headers: ApiClient.getHeaders(),
+      body: JSON.stringify({ note }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '일일 출석 체크 실패 (로그인 필요)');
+    return body;
+  },
+
+  getQnaList: async (engine?: string): Promise<any[]> => {
+    try {
+      const q = engine && engine !== '전체' ? `?engine=${encodeURIComponent(engine)}` : '';
+      const response = await fetchWithRetry(`${BASE_URL}/qna${q}`, { method: 'GET' }, 1, 12000);
+      if (!response.ok) return [];
+      return await response.json();
+    } catch {
+      return [];
+    }
+  },
+
+  createQnaQuestion: async (data: {
+    engine: string;
+    title: string;
+    body: string;
+    code_snippet?: string;
+    author: string;
+  }): Promise<any[]> => {
+    const response = await fetch(`${BASE_URL}/qna`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '질문 등록 실패');
+    return body;
+  },
+
+  postQnaAnswer: async (
+    questionId: string,
+    data: { author: string; body: string; code_snippet?: string }
+  ): Promise<{ ok: boolean; question?: any }> => {
+    const response = await fetch(`${BASE_URL}/qna/${encodeURIComponent(questionId)}/answers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '답변 등록 실패');
+    return body;
+  },
+
+  acceptQnaAnswer: async (questionId: string, answerId: string): Promise<{ ok: boolean; question?: any }> => {
+    const response = await fetch(
+      `${BASE_URL}/qna/${encodeURIComponent(questionId)}/accept/${encodeURIComponent(answerId)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.error || '답변 채택 실패');
+    return body;
+  },
 };
 
 // 앱/웹 로드 시 백그라운드로 Render 24시간 서버 웜업 (콜드 스타트 지연 완화)

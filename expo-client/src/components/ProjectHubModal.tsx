@@ -45,6 +45,11 @@ export const ProjectHubModal: React.FC<Props> = ({
   const [roadmapDesc, setRoadmapDesc] = useState('');
   const [addingRoadmap, setAddingRoadmap] = useState(false);
 
+  // Wave 13: Team Members
+  const [inviteMemberName, setInviteMemberName] = useState('');
+  const [inviteMemberRole, setInviteMemberRole] = useState('프로그래머');
+  const [invitingMember, setInvitingMember] = useState(false);
+
   // Wave 10 & 11: Detail Tabs + Releases + Creator Analytics + In-Game News API
   const [detailTab, setDetailTab] = useState<'overview' | 'releases' | 'analytics' | 'ingame'>('overview');
   const [ingameEngine, setIngameEngine] = useState<'Unity' | 'Godot'>('Unity');
@@ -374,6 +379,76 @@ export const ProjectHubModal: React.FC<Props> = ({
                           {copiedUrl ? '✅ 공식 홍보 링크 복사됨!' : '🔗 프로젝트 공식 링크 복사'}
                         </Text>
                       </TouchableOpacity>
+                    </View>
+
+                    {/* 👥 Wave 13 Feature 5: Project Team Credits & Member Access */}
+                    <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 8, padding: 10, gap: 7 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#00E5FF', fontFamily: 'monospace' }}>
+                        👥 프로젝트 공동 제작 팀 크레딧 ({1 + (detailData.members?.length || 0)}명)
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        <View style={{ backgroundColor: 'rgba(255, 107, 44, 0.16)', borderWidth: 1, borderColor: '#FF6B2C', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 5 }}>
+                          <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#FB923C', fontFamily: 'monospace' }}>
+                            👑 @{detailData.project.author} [총괄 리더]
+                          </Text>
+                        </View>
+                        {(detailData.members || []).map((m: any) => (
+                          <View key={m.member_username} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0, 229, 255, 0.12)', borderWidth: 1, borderColor: '#00E5FF', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 5 }}>
+                            <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#00E5FF', fontFamily: 'monospace' }}>
+                              @{m.member_username} [{m.role}]
+                            </Text>
+                            {detailData.project.is_owner && (
+                              <TouchableOpacity
+                                onPress={async () => {
+                                  if (!selectedTitle) return;
+                                  const updated = await ApiClient.removeProjectMember(selectedTitle, m.member_username);
+                                  setDetailData((prev: any) => (prev ? { ...prev, members: updated } : prev));
+                                }}
+                              >
+                                <Text style={{ fontSize: 10, color: '#F43F5E', fontWeight: '900' }}>✕</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        ))}
+                      </View>
+                      {detailData.project.is_owner && (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                          <TextInput
+                            style={{ flex: 1, minWidth: 135, backgroundColor: Theme.colors.background, color: Theme.colors.text, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 5, fontSize: 11.5 }}
+                            value={inviteMemberName}
+                            onChangeText={setInviteMemberName}
+                            placeholder="팀원 @닉네임 (비공개도 바로 열람)"
+                            placeholderTextColor={Theme.colors.textLight}
+                            autoCapitalize="none"
+                          />
+                          <TextInput
+                            style={{ width: 105, backgroundColor: Theme.colors.background, color: Theme.colors.text, borderWidth: 1, borderColor: Theme.colors.border, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 5, fontSize: 11.5 }}
+                            value={inviteMemberRole}
+                            onChangeText={setInviteMemberRole}
+                            placeholder="역할"
+                            placeholderTextColor={Theme.colors.textLight}
+                          />
+                          <TouchableOpacity
+                            disabled={invitingMember}
+                            onPress={async () => {
+                              if (!selectedTitle || !inviteMemberName.trim() || invitingMember) return;
+                              setInvitingMember(true);
+                              try {
+                                const updated = await ApiClient.addProjectMember(selectedTitle, inviteMemberName.trim(), inviteMemberRole.trim() || '팀원');
+                                setDetailData((prev: any) => (prev ? { ...prev, members: updated } : prev));
+                                setInviteMemberName('');
+                              } catch {} finally {
+                                setInvitingMember(false);
+                              }
+                            }}
+                            style={{ backgroundColor: '#00E5FF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, justifyContent: 'center' }}
+                          >
+                            <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#0B0F16', fontFamily: 'monospace' }}>
+                              {invitingMember ? '추가 중...' : '+ 팀원 등록'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
                     </View>
 
                     {/* Owner-only Privacy & Invite Code Settings */}

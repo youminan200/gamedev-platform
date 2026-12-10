@@ -23,6 +23,10 @@ interface Props {
   onOpenDevSprint?: () => void;
   onOpenHudStudio?: () => void;
   onOpenRevenueTax?: () => void;
+  onOpenLevelEditor?: () => void;
+  onOpenAchievements?: () => void;
+  onOpenDiscovery?: () => void;
+  onOpenQna?: () => void;
   onOpenSteamGrowth: () => void;
   onToggleTheme: () => void;
 }
@@ -55,6 +59,10 @@ export const CommandPaletteModal: React.FC<Props> = ({
   onOpenDevSprint,
   onOpenHudStudio,
   onOpenRevenueTax,
+  onOpenLevelEditor,
+  onOpenAchievements,
+  onOpenDiscovery,
+  onOpenQna,
   onOpenSteamGrowth,
   onToggleTheme,
 }) => {
@@ -83,6 +91,10 @@ export const CommandPaletteModal: React.FC<Props> = ({
     { id: 'act-sprint', kind: 'ACTION', title: '⏱️ 개발 스프린트 칸반 & 25분 뽀모도로 타이머', subtitle: '완료 태스크 ➔ 개발일지 초안 전송', onSelect: () => onOpenDevSprint?.() },
     { id: 'act-hud', kind: 'ACTION', title: '🎛️ 게임 UI/HUD 9-Slice · 게임패드 프롬프트 키트', subtitle: '투명 PNG & Asset Forge CC0 등록', onSelect: () => onOpenHudStudio?.() },
     { id: 'act-rev', kind: 'ACTION', title: '💰 한국 인디개발자 실수령액 · W-8BEN · 계약서 체크', subtitle: '원화 정산액 & 독소조항 체크리스트', onSelect: () => onOpenRevenueTax?.() },
+    { id: 'act-lvl', kind: 'ACTION', title: '🗺️ 2D 타일맵 & 로그라이크 던전 레벨 에디터', subtitle: 'Unity/Godot 배열 · PNG · 개발일지 내보내기', onSelect: () => onOpenLevelEditor?.() },
+    { id: 'act-ach', kind: 'ACTION', title: '🏅 개발자 업적 도감(12종) & 일일 체크인', subtitle: '대표 뱃지 장착 및 1줄 출석 기록', onSelect: () => onOpenAchievements?.() },
+    { id: 'act-disc', kind: 'ACTION', title: '🎬 인디게임 클립 빠른 탐색 (Discovery Reels)', subtitle: '개발일지·스팀 찜 원클릭 넘겨보기', onSelect: () => onOpenDiscovery?.() },
+    { id: 'act-qna', kind: 'ACTION', title: '🧠 게임개발 코드·에러 Q&A 해결소', subtitle: '질문 등록 & ✅ 해결책 채택 보드', onSelect: () => onOpenQna?.() },
     { id: 'act-capsule', kind: 'ACTION', title: '🖼️ 스팀 캡슐 · 썸네일 가독성 시뮬레이터', subtitle: 'Steam 검색·스팀 덱·피처드 비교', onSelect: () => onOpenCapsuleSim?.() },
     { id: 'act-teamv2', kind: 'ACTION', title: '🤝 팀원 모집 2.0 (수익배분·포트폴리오 자동 첨부)', subtitle: 'TeamBoardV2Modal 열기', onSelect: () => onOpenTeamBoardV2?.() },
     { id: 'act-promo', kind: 'ACTION', title: '📣 스팀 품앗이 · 번들 합작 · 스트리머 키 배포 보드', subtitle: 'CrossPromoModal 열기', onSelect: onOpenCrossPromo },
