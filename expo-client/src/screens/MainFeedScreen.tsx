@@ -2748,8 +2748,8 @@ public class EnemyFollowOptimized : MonoBehaviour
           </View>
         }
         contentContainerStyle={[styles.listContent, { paddingBottom: 24 }]}
-        onRefresh={fetchLogs}
-        refreshing={loading}
+        onRefresh={activeSection === 'showcase' ? refreshShowcase : fetchLogs}
+        refreshing={activeSection === 'showcase' ? showcaseStatus === 'loading' : loading}
       />
 
       <Modal visible={notifOpen} animationType="fade" transparent onRequestClose={() => setNotifOpen(false)}>

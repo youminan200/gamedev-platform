@@ -25,5 +25,13 @@ jobs:
           cache: npm
           cache-dependency-path: expo-client/package-lock.json
       - run: npm ci
+      - name: Check native project generation in a disposable checkout
+        run: npx expo prebuild --no-install --platform all
+      - name: TypeScript diagnostics
+        run: npx tsc --noEmit --pretty false
+        continue-on-error: true
+      - name: Review installed dependencies
+        run: npm audit --json | node -e "let s=''; process.stdin.on('data',x=>s+=x).on('end',()=>{const {vulnerabilities,metadata}=JSON.parse(s); console.log(metadata.vulnerabilities); for(const [p,v] of Object.entries(vulnerabilities))console.log('Audit',p,v.severity,v.range,v.nodes,v.fixAvailable)})"
+        continue-on-error: true
       - run: npm run store:check
       - run: npm run build:web
