@@ -32,6 +32,11 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run store:check
       - run: npm run build:web
+      - name: Check public account deletion navigation
+        run: |
+          node inject-seo.js
+          grep -q 'id="delete-account"' dist/privacy.html
+          grep -q 'href="/?view=account"' dist/privacy.html
   accounts:
     runs-on: ubuntu-latest
     timeout-minutes: 10

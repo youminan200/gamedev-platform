@@ -960,7 +960,9 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
         </View>
       </Modal>
 
-      <Modal visible={deleteConfirmVisible} animationType="fade" transparent>
+      <Modal visible={deleteConfirmVisible} animationType="fade" transparent onRequestClose={() => {
+        if (!deletingAccount) setDeleteConfirmVisible(false);
+      }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 24 }}>
           <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 2, borderColor: '#DC2626', borderRadius: 6, padding: 22 }}>
             <Text style={{ fontSize: 17, fontWeight: '800', color: '#DC2626', marginBottom: 8 }}>⚠️ 회원 탈퇴 (계정 영구 삭제)</Text>
