@@ -173,7 +173,7 @@ export const LoginScreen: React.FC<Props> = ({ onLoginSuccess, onGoToSignup, onS
               <ActivityIndicator color="#000000" />
             ) : (
               <View style={styles.socialContent}>
-                <Image source={require('../../assets/kakao.png')} style={styles.socialIcon} />
+                <Image source={require('../../assets/kakao.jpg')} style={styles.socialIcon} />
                 <Text style={[styles.socialButtonText, { color: '#000000' }]}>카카오 로그인</Text>
               </View>
             )}
@@ -189,7 +189,7 @@ export const LoginScreen: React.FC<Props> = ({ onLoginSuccess, onGoToSignup, onS
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <View style={styles.socialContent}>
-                <Image source={require('../../assets/naver.png')} style={styles.socialIcon} />
+                <Image source={require('../../assets/naver.jpg')} style={styles.socialIcon} />
                 <Text style={[styles.socialButtonText, { color: '#FFFFFF' }]}>네이버 로그인</Text>
               </View>
             )}

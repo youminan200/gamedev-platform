@@ -186,7 +186,7 @@ export default function App() {
     case 'Splash':
       content = (
         <View style={{ flex: 1, backgroundColor: Theme.colors.background, justifyContent: 'center', alignItems: 'center' }}>
-          <Image source={require('./assets/splash.png')} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
+          <Image source={require('./assets/splash.jpg')} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
         </View>
       );
       break;
