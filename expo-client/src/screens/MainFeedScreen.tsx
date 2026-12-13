@@ -2158,7 +2158,11 @@ public class EnemyFollowOptimized : MonoBehaviour
               <TouchableOpacity accessibilityRole="button" onPress={handleCopyFeaturedBadge} style={styles.quietAction}>
                 <Text style={styles.quietActionText}>{badgeCopied ? '복사됨' : '배지 복사'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" onPress={() => setShowcaseModalOpen(true)} style={styles.playAction}>
+              <TouchableOpacity accessibilityRole="button" onPress={() => {
+                  if (!username || !ApiClient.getToken()) return onAuthClick?.();
+                  setRegistrationError('');
+                  setShowcaseModalOpen(true);
+                }} style={styles.playAction}>
                 <Text style={styles.playActionText}>게임 등록</Text>
               </TouchableOpacity>
             </View>

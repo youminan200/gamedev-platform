@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main, codex/devground-mobile-release]
-    paths: ['expo-client/**', '.easignore', '.github/workflows/mobile-check.yml']
+    paths: ['expo-client/**', 'server/src/**', 'server/test/**', '.easignore', '.github/workflows/mobile-check.yml']
   pull_request:
-    paths: ['expo-client/**', '.easignore', '.github/workflows/mobile-check.yml']
+    paths: ['expo-client/**', 'server/src/**', 'server/test/**', '.easignore', '.github/workflows/mobile-check.yml']
 permissions:
   contents: read
 jobs:
@@ -29,14 +29,15 @@ jobs:
         run: npx expo prebuild --no-install --platform all
       - name: TypeScript diagnostics
         run: npx tsc --noEmit --pretty false
-      - name: Review installed dependencies
-        run: npm audit --json | node -e "let s=''; process.stdin.on('data',x=>s+=x).on('end',()=>{const {vulnerabilities,metadata}=JSON.parse(s); console.log(metadata.vulnerabilities); for(const [p,v] of Object.entries(vulnerabilities))console.log('Audit',p,v.severity,v.range,v.nodes,v.fixAvailable)})"
-        continue-on-error: true
+      - run: npm audit --audit-level=high
       - run: npm run store:check
       - run: npm run build:web
-  lock-review:
+  accounts:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,14 +45,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.x
-      - working-directory: expo-client
-        run: |
-          cp package-lock.json original.json
-          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
-          node <<'NODE'
-          const before = require('./original.json').packages
-          const after = require('./package-lock.json').packages
-          for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
-            if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) console.log('LOCK_CHANGE',JSON.stringify([k,after[k]??null]))
-          }
-          NODE
+      - run: npm ci
+      - run: node -r ts-node/register --test test/account.cjs
+      - run: npx tsc --noEmit --pretty false

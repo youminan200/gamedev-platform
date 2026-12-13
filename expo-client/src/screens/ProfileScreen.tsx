@@ -42,6 +42,7 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
   const [supportInput, setSupportInput] = useState('');
   const [discordWebhookInput, setDiscordWebhookInput] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [blockedUsers, setBlockedUsers] = useState<string[]>(() => ApiClient.getBlockedUsers());
@@ -883,7 +884,7 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
           </TouchableOpacity>
           <TouchableOpacity
             style={{ backgroundColor: '#3F1D24', borderWidth: 1.5, borderColor: '#FF4D6D', paddingHorizontal: 12, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
-            onPress={() => setDeleteConfirmVisible(true)}
+            onPress={() => { setDeleteError(false); setDeleteConfirmVisible(true); }}
           >
             <Text style={{ color: '#FF4D6D', fontWeight: '900', fontSize: 11, fontFamily: 'monospace' }}>[탈퇴]</Text>
           </TouchableOpacity>
@@ -964,7 +965,8 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
           <View style={{ backgroundColor: Theme.colors.surface, borderWidth: 2, borderColor: '#DC2626', borderRadius: 6, padding: 22 }}>
             <Text style={{ fontSize: 17, fontWeight: '800', color: '#DC2626', marginBottom: 8 }}>⚠️ 회원 탈퇴 (계정 영구 삭제)</Text>
             <Text style={{ fontSize: 13, color: Theme.colors.text, lineHeight: 20, marginBottom: 16 }}>
-              정말로 계정을 삭제하시겠습니까? 탈퇴 시 계정 정보와 작성한 개발일지·에셋 데이터가 즉시 영구 삭제되며 복구할 수 없습니다.
+              계정과 연결된 게임, 개발일지, 에셋, 댓글, 쪽지를 삭제합니다. 게시물에 달린 다른 사람의 댓글도 함께 삭제되며 복구할 수 없습니다.
+              {deleteError ? '\n삭제하지 못했습니다. 다시 로그인한 후 시도해 주세요.' : ''}
             </Text>
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
               <TouchableOpacity onPress={() => setDeleteConfirmVisible(false)} style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
@@ -979,6 +981,7 @@ export const ProfileScreen: React.FC<Props> = ({ username, onLogout, onDevLogCli
                     setDeleteConfirmVisible(false);
                     onLogout();
                   } catch {
+                    setDeleteError(true);
                     setDeletingAccount(false);
                   }
                 }}
