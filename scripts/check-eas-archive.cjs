@@ -22,7 +22,9 @@ async function main() {
   }
   const exists = file => fs.access(file).then(() => true, () => false);
   const config = await fs.readFile('.easignore', 'utf8');
-  const old = config.replace('!/expo-client\n', '!/expo-client/\n');
+  // Reproduce the original folder rule regardless of Windows CRLF checkout settings.
+  const old = config.replace(/^!\/expo-client(?=\r?$)/m, '!/expo-client/');
+  assert.notEqual(old, config, 'The comparison must use distinct upload rules');
   await fs.writeFile(path.join(source, '.easignore'), old);
   const before = path.join(tmp, 'before');
   await makeShallowCopyAsync(source, before);
