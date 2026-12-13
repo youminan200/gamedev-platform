@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main, codex/devground-mobile-release]
-    paths: ['expo-client/**', 'server/src/**', 'server/test/**', '.easignore', '.github/workflows/mobile-check.yml']
+    paths: ['scripts/check-eas-archive.cjs', 'expo-client/**', 'server/src/**', 'server/test/**', '.easignore', '.github/workflows/mobile-check.yml']
   pull_request:
-    paths: ['expo-client/**', 'server/src/**', 'server/test/**', '.easignore', '.github/workflows/mobile-check.yml']
+    paths: ['scripts/check-eas-archive.cjs', 'expo-client/**', 'server/src/**', 'server/test/**', '.easignore', '.github/workflows/mobile-check.yml']
 permissions:
   contents: read
 jobs:
@@ -53,3 +53,21 @@ jobs:
       - run: npm ci
       - run: node -r ts-node/register --test test/account.cjs
       - run: npx tsc --noEmit --pretty false
+  archive:
+    runs-on: windows-latest
+    if: github.event_name != 'pull_request' || github.head_ref != 'codex/devground-mobile-release'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.x
+      - name: Verify the Windows EAS archive without signing or uploading
+        shell: pwsh
+        run: |
+          $cli = Join-Path $env:RUNNER_TEMP 'eas-check'
+          npm.cmd install --prefix $cli --ignore-scripts --no-fund --no-audit eas-cli@28.3.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/check-eas-archive.cjs $cli

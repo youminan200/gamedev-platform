@@ -1,12 +1,13 @@
 # EAS archives start at the Git root. Ship only the Expo application.
 /*
-!/expo-client/
+# EAS checks the directory itself as "expo-client" before entering it.
+!/expo-client
 !/.easignore
-**/node_modules/
-**/.expo/
-**/.vercel/
-**/dist/
-**/web-build/
+**/node_modules
+**/.expo
+**/.vercel
+**/dist
+**/web-build
 **/.env*
 **/*.log
 **/*.jks
@@ -20,5 +21,5 @@
 **/*service-account*.json
 **/*serviceAccount*.json
 **/*-credentials*.json
-/expo-client/android/
-/expo-client/ios/
+/expo-client/android
+/expo-client/ios
