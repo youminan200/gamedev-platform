@@ -42,3 +42,14 @@ yarn-error.*
 /android
 
 .vercel
+
+# Generated during npm ci
+/assets/store-icon.png
+/assets/store-foreground.png
+
+# Local signing and submission files
+*.keystore
+credentials.json
+*service-account*.json
+*serviceAccount*.json
+*-credentials*.json

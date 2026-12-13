@@ -43,10 +43,9 @@ export const DiscoveryFeedModal: React.FC<Props> = ({ visible, logs, onClose, on
 
   const handleToggleLike = async () => {
     try {
-      await ApiClient.toggleLike(cid);
-      const nextLiked = !isLiked;
+      const { liked: nextLiked, likes } = await ApiClient.toggleLikeDevLog(cid);
       setLikedMap((p) => ({ ...p, [cid]: nextLiked }));
-      setLikeOffsetMap((p) => ({ ...p, [cid]: (p[cid] || 0) + (nextLiked ? 1 : -1) }));
+      setLikeOffsetMap((p) => ({ ...p, [cid]: likes - Number(current.likes || 0) }));
     } catch {
       setReactionMsg('좋아요는 로그인 후 누를 수 있습니다.');
     }

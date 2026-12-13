@@ -1,4 +1,5 @@
 import express from 'express';
+import { deleteAccount, ensureShowcaseOwners, publishShowcase } from './account';
 import Database from 'better-sqlite3';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
@@ -1145,24 +1146,6 @@ app.post('/api/errors/:id/helpful', (req, res) => {
 app.get('/api/showcases', (_req, res) => {
   const rows = db.prepare('SELECT * FROM game_showcases ORDER BY id DESC LIMIT 30').all();
   res.json(rows);
-});
-
-app.post('/api/showcases', (req, res) => {
-  const { title, developer, engine, homepage_url, thumbnail_url, description } = req.body || {};
-  if (!title || !homepage_url) return res.status(400).json({ error: 'title and homepage_url required' });
-  db.prepare(
-    'INSERT INTO game_showcases (title, developer, engine, homepage_url, thumbnail_url, description) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(
-    String(title).trim(),
-    String(developer || 'Indie Creator').trim(),
-    String(engine || 'Unity').trim(),
-    String(homepage_url).trim(),
-    thumbnail_url ? String(thumbnail_url).trim() : '',
-    String(description || '').trim()
-  );
-  pingIndexNow().catch(() => { });
-  const rows = db.prepare('SELECT * FROM game_showcases ORDER BY id DESC LIMIT 30').all();
-  res.status(201).json(rows);
 });
 
 app.post('/api/showcases/:id/visit', (req, res) => {
@@ -5294,22 +5277,22 @@ app.post('/api/assets/pack', (req, res) => {
 
 
 // Account Deletion Route (App Store / Google Play mandatory compliance)
-app.delete('/api/users/me', authenticateToken, (req: any, res: any) => {
-  const userId = req.user.id;
+// Associate new games with the authenticated creator. Never infer legacy ownership from a display name.
+ensureShowcaseOwners(db);
+app.post('/api/showcases', authenticateToken, (req: any, res) => {
+  const result = publishShowcase(db, req.user.id, req.body || {});
+  if (!result) return res.status(400).json({ error: 'Game title, creator and HTTPS links required' });
+  pingIndexNow().catch(() => {});
+  const rows = db.prepare('SELECT * FROM game_showcases ORDER BY id DESC LIMIT 30').all();
+  res.status(201).json(rows);
+});
+
+app.delete('/api/users/me', authenticateToken, (req: any, res) => {
   try {
-    db.prepare('DELETE FROM oauth_accounts WHERE user_id = ?').run(userId);
-    db.prepare('DELETE FROM notifications WHERE user_id = ?').run(userId);
-    db.prepare('DELETE FROM comments WHERE user_id = ?').run(userId);
-    db.prepare('DELETE FROM devlog_likes WHERE user_id = ?').run(userId);
-    db.prepare('DELETE FROM asset_likes WHERE user_id = ?').run(userId);
-    db.prepare('DELETE FROM asset_feedbacks WHERE user_id = ?').run(userId);
-    db.prepare('DELETE FROM devlogs WHERE user_id = ?').run(userId);
-    db.prepare('DELETE FROM assets WHERE user_id = ?').run(userId);
-    db.prepare('DELETE FROM user_follows WHERE follower_id = ?').run(userId);
-    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    if (!deleteAccount(db, req.user.id)) return res.status(404).json({ error: 'Account not found' });
     res.json({ success: true });
-  } catch (e: any) {
-    res.status(500).json({ error: e.message || 'Failed to delete account' });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete account' });
   }
 });
 

@@ -117,7 +117,15 @@ export default function App() {
       const params = new URLSearchParams(window.location.search);
       const sharedDevlogId = params.get('devlog');
       const sharedAssetId = params.get('asset');
-      if (sharedDevlogId) {
+      if (params.get('view') === 'account') {
+        // The web deletion link only opens the profile. Confirmation stays in ProfileScreen.
+        if (ApiClient.getUsername() && ApiClient.getToken()) {
+          setActiveTab('Profile');
+          setCurrentScreen({ type: 'Profile' });
+        } else {
+          setCurrentScreen({ type: 'Login' });
+        }
+      } else if (sharedDevlogId) {
         setCurrentScreen({ type: 'Detail', id: sharedDevlogId });
       } else if (sharedAssetId || params.get('view') === 'assets') {
         setPendingAssetId(sharedAssetId);
@@ -178,7 +186,7 @@ export default function App() {
     case 'Splash':
       content = (
         <View style={{ flex: 1, backgroundColor: Theme.colors.background, justifyContent: 'center', alignItems: 'center' }}>
-          <Image source={require('./assets/splash.png')} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
+          <Image source={require('./assets/splash.jpg')} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
         </View>
       );
       break;
@@ -195,6 +203,11 @@ export default function App() {
         <LoginScreen 
           onLoginSuccess={(user) => {
             setUsername(user);
+            if (Platform.OS === 'web' && new URLSearchParams(window.location.search).get('view') === 'account') {
+              setActiveTab('Profile');
+              setCurrentScreen({ type: 'Profile' });
+              return;
+            }
             setActiveTab('DevLogs');
             setCurrentScreen({ type: 'MainFeed' });
           }} 
