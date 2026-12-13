@@ -1,5 +1,7 @@
 # 🎮 DevGround // 도트·인디공방 (인디게임 개발자 올인원 워크스테이션 & 커뮤니티)
 
+**[Windows에서 iOS·Android 테스트 및 출시하기](docs/windows-store-release.md)** · 모바일 쇼케이스는 로그인한 개발자의 게임 홈페이지나 웹 데모 링크를 공개합니다. 방문자는 앱에서 게임을 검색하고 브라우저에서 열 수 있습니다.
+
 [![Live Web App](https://img.shields.io/badge/🌐_Live_Web_App-gamedev--platform--expo--client.vercel.app-FF2A85?style=for-the-badge)](https://gamedev-platform-expo-client.vercel.app)
 [![Admin Dashboard](https://img.shields.io/badge/📊_이용자_현황_대시보드-/admin-00E5FF?style=for-the-badge)](https://gamedev-platform.onrender.com/admin)
 [![Backend API](https://img.shields.io/badge/⚡_24/7_API_Server-Render_Live-10B981?style=for-the-badge)](https://gamedev-platform.onrender.com/api/devlogs)
