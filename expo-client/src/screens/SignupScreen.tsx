@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, Linking, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { Theme } from '../theme';
 import { NeumorphView } from '../components/NeumorphView';
 import { ApiClient } from '../api/ApiClient';
@@ -13,11 +13,13 @@ export const SignupScreen: React.FC<Props> = ({ onSignupSuccess, onGoToLogin }) 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleSignup = async () => {
     setError('');
+    if (!agreed) return setError('약관과 게시물 운영 정책에 동의해 주세요.');
     if (!username.trim() || !password.trim()) {
       setError('Please fill in all fields');
       return;
@@ -39,7 +41,7 @@ export const SignupScreen: React.FC<Props> = ({ onSignupSuccess, onGoToLogin }) 
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Join DevGround</Text>
       
       <View style={styles.form}>
@@ -79,6 +81,16 @@ export const SignupScreen: React.FC<Props> = ({ onSignupSuccess, onGoToLogin }) 
           />
         </NeumorphView>
 
+        <TouchableOpacity accessibilityRole="link" style={{ paddingVertical: 12 }}
+          onPress={() => Linking.openURL('https://gamedev-platform-expo-client.vercel.app/privacy.html')
+            .catch(() => setError('약관 페이지를 열지 못했습니다.'))}>
+          <Text style={{ color: Theme.colors.primary }}>이용약관 및 개인정보 처리방침 보기 ↗</Text>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: agreed }}
+          onPress={() => setAgreed(!agreed)} style={{ paddingVertical: 12 }}>
+          <Text style={{ color: Theme.colors.text }}>{agreed ? '☑' : '☐'} 이용약관 및 부적절한 콘텐츠 게시 금지 정책에 동의합니다.</Text>
+        </TouchableOpacity>
+
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         <TouchableOpacity style={styles.buttonContainer} onPress={handleSignup} disabled={isLoading} activeOpacity={0.8}>
@@ -95,13 +107,13 @@ export const SignupScreen: React.FC<Props> = ({ onSignupSuccess, onGoToLogin }) 
           <Text style={styles.switchText}>Already have an account? <Text style={styles.switchTextBold}>Log in</Text></Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: Theme.colors.background,
     justifyContent: 'center',
     padding: 32,

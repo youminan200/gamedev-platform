@@ -34,10 +34,10 @@ export const BottomTabBar: React.FC<Props> = ({ currentTab, onTabChange, onPostC
         onPress={() => onTabChange('DevLogs')}
       >
         <Text style={[styles.tabCode, { color: currentTab === 'DevLogs' ? Theme.colors.primary : Theme.colors.textLight }]}>
-          🔥 피드
+          {Platform.OS === 'web' ? '🔥 피드' : '🎮 홈'}
         </Text>
         <Text style={[styles.tabLabel, { color: Theme.colors.text }, currentTab === 'DevLogs' && { color: Theme.colors.primary }]}>
-          개발일지 &amp; 펄스
+          {Platform.OS === 'web' ? '개발일지 & 펄스' : '게임 · 개발일지'}
         </Text>
       </TouchableOpacity>
 

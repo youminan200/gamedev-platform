@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { MobileShowcase } from '../components/MobileShowcase';
+import { gameLink } from '../utils/gameLinks';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, TextInput, Modal, ScrollView, Linking, Image, Platform, useWindowDimensions } from 'react-native';
 import { DevLog } from '../models/DevLog';
 import { ApiClient } from '../api/ApiClient';
@@ -99,8 +101,8 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [toolboxVisible, setToolboxVisible] = useState(false);
   const [lang, setLang] = useState<'ko' | 'en'>('ko');
   const [activeSection, setActiveSection] = useState<'feed' | 'showcase' | 'tools' | 'jam'>(() =>
-    Platform.OS === 'web' && typeof window !== 'undefined'
-      && new URLSearchParams(window.location.search).get('view') === 'showcase' ? 'showcase' : 'feed'
+    Platform.OS !== 'web' || (typeof window !== 'undefined'
+      && new URLSearchParams(window.location.search).get('view') === 'showcase') ? 'showcase' : 'feed'
   );
   const [jamEntries, setJamEntries] = useState([
     { id: 'jam-1', title: '1-Bit Crypt', author: 'PixelKnight', engine: 'Godot 4', url: 'https://itch.io', votes: 14, desc: '단색 도트만으로 구현한 턴제 던전 크롤러', funScore: 4.9, juiceScore: 4.8, artScore: 5.0, soundScore: 4.7 },
@@ -131,6 +133,22 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
     return () => clearInterval(timer);
   }, [activeSection]);
   const [showcases, setShowcases] = useState<any[]>([]);
+  const [showcaseStatus, setShowcaseStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [registrationError, setRegistrationError] = useState('');
+  const requestId = React.useRef(0);
+  const refreshShowcase = async () => {
+    const id = ++requestId.current;
+    setShowcaseStatus('loading');
+    try {
+      const result = await ApiClient.getShowcases();
+      if (!Array.isArray(result)) throw new Error('Invalid showcase');
+      if (id !== requestId.current) return;
+      setShowcases(result);
+      setShowcaseStatus('ready');
+    } catch {
+      if (id === requestId.current) setShowcaseStatus('error');
+    }
+  };
   const [showcaseModalOpen, setShowcaseModalOpen] = useState(false);
   const [scTitle, setScTitle] = useState('');
   const [scEngine, setScEngine] = useState('Unity');
@@ -722,7 +740,7 @@ public class EnemyFollowOptimized : MonoBehaviour
   };
 
   useEffect(() => {
-    ApiClient.getShowcases().then(setShowcases).catch(() => {});
+    void refreshShowcase();
     ApiClient.getShoutbox().then(setShouts).catch(() => {});
     ApiClient.getSteamUpcomingGames().then(setSteamUpcoming).catch(() => {});
     ApiClient.getHealthInfo().then(setServerHealth).catch(() => {});
@@ -2121,7 +2139,15 @@ public class EnemyFollowOptimized : MonoBehaviour
       )}
 
       {/* SECTION 02: INDIE GAME SHOWCASE & LIVE TERMINAL */}
-      {activeSection === 'showcase' && (
+      {activeSection === 'showcase' && Platform.OS !== 'web' && (
+        <MobileShowcase games={showcases} status={showcaseStatus} refresh={refreshShowcase}
+          username={username} register={() => {
+            if (!username || !ApiClient.getToken()) return onAuthClick?.();
+            setRegistrationError('');
+            setShowcaseModalOpen(true);
+          }} />
+      )}
+      {activeSection === 'showcase' && Platform.OS === 'web' && (
         <View style={{ marginBottom: 14 }}>
           <View style={styles.showcaseHeading}>
             <View style={{ flexGrow: 1 }}>
@@ -2667,7 +2693,7 @@ public class EnemyFollowOptimized : MonoBehaviour
     </View>
   );
 
-  if (loading && logs.length === 0) {
+  if (activeSection === 'feed' && loading && logs.length === 0) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color={Theme.colors.primary} />
@@ -2940,43 +2966,46 @@ public class EnemyFollowOptimized : MonoBehaviour
       </Modal>
 
       <Modal visible={showcaseModalOpen} animationType="fade" transparent onRequestClose={() => setShowcaseModalOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
           <View style={{ width: '100%', maxWidth: 440, backgroundColor: Theme.colors.background, borderRadius: 20, padding: 22 }}>
             <Text style={{ fontSize: 18, fontWeight: '800', color: Theme.colors.text, marginBottom: 12 }}>
-              🕹️ 내 인디게임 홈페이지 / 웹데모 홍보 등록
+              내 게임 홈페이지 또는 웹 데모 등록
             </Text>
             <TextInput
-              style={{ backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 14 }}
+              placeholderTextColor="#64748B" style={{ color: '#111827', backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 14 }}
               placeholder="게임 제목 (예: Shadow Dungeon)"
               value={scTitle}
               onChangeText={setScTitle}
             />
             <TextInput
-              style={{ backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 14 }}
+              placeholderTextColor="#64748B" style={{ color: '#111827', backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 14 }}
               placeholder="게임 홈페이지 / Itch.io / Steam 주소 (https://...)"
               value={scUrl}
               onChangeText={setScUrl}
               autoCapitalize="none"
             />
             <TextInput
-              style={{ backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 14 }}
+              placeholderTextColor="#64748B" style={{ color: '#111827', backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 14 }}
               placeholder="대표 썸네일 이미지 주소 (https://... 선택사항)"
               value={scThumb}
               onChangeText={setScThumb}
               autoCapitalize="none"
             />
             <TextInput
-              style={{ backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 14 }}
+              placeholderTextColor="#64748B" style={{ color: '#111827', backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 10, fontSize: 14 }}
               placeholder="사용 엔진 (예: Unity / Unreal 5 / Godot)"
               value={scEngine}
               onChangeText={setScEngine}
             />
             <TextInput
-              style={{ backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 14, fontSize: 14 }}
+              placeholderTextColor="#64748B" style={{ color: '#111827', backgroundColor: '#FFF', borderRadius: 10, padding: 10, marginBottom: 14, fontSize: 14 }}
               placeholder="한줄 게임 소개"
               value={scDesc}
               onChangeText={setScDesc}
             />
+            {!!registrationError && <Text accessibilityRole="alert" style={{ color: Theme.colors.error, marginBottom: 10 }}>{registrationError}</Text>}
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
               <TouchableOpacity onPress={() => setShowcaseModalOpen(false)} style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
                 <Text style={{ color: Theme.colors.textLight, fontWeight: '700' }}>취소</Text>
@@ -2984,7 +3013,11 @@ public class EnemyFollowOptimized : MonoBehaviour
               <TouchableOpacity
                 disabled={submittingSc}
                 onPress={async () => {
-                  if (!scTitle.trim() || !scUrl.trim()) return;
+                  setRegistrationError('');
+                  if (!scTitle.trim() || !gameLink(scUrl) || (scThumb.trim() && !gameLink(scThumb))) {
+                    setRegistrationError('게임 제목과 올바른 HTTPS 주소를 입력해 주세요. 썸네일은 선택 사항입니다.');
+                    return;
+                  }
                   try {
                     setSubmittingSc(true);
                     const updated = await ApiClient.postShowcase({
@@ -2995,13 +3028,18 @@ public class EnemyFollowOptimized : MonoBehaviour
                       thumbnail_url: scThumb.trim() || undefined,
                       description: scDesc.trim(),
                     });
-                    if (updated.length > 0) setShowcases(updated);
+                    if (!Array.isArray(updated) || !updated.length) throw new Error('Registration failed');
+                    ++requestId.current;
+                    setShowcases(updated);
+                    setShowcaseStatus('ready');
                     setShowcaseModalOpen(false);
                     setScTitle('');
                     setScUrl('');
                     setScThumb('');
                     setScDesc('');
-                  } catch {} finally {
+                  } catch {
+                    setRegistrationError('게임 등록에 실패했습니다. 입력 내용과 네트워크를 확인해 주세요.');
+                  } finally {
                     setSubmittingSc(false);
                   }
                 }}
@@ -3011,7 +3049,7 @@ public class EnemyFollowOptimized : MonoBehaviour
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </ScrollView>
       </Modal>
 
       <Modal visible={Boolean(previewGame)} animationType="fade" transparent onRequestClose={() => setPreviewGame(null)}>

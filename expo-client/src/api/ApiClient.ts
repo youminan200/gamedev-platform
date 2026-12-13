@@ -1,5 +1,6 @@
 import { DevLog, DevLogCreateRequest } from '../models/DevLog';
 import { Platform } from 'react-native';
+import { readPreference, writePreference } from './preferences';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://gamedev-platform.onrender.com/api';
 
@@ -7,6 +8,7 @@ const TOKEN_KEY = 'devground_auth_token';
 const USERNAME_KEY = 'devground_username';
 
 const getStorageItem = (key: string): string | null => {
+  if (Platform.OS !== 'web') return readPreference(key);
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       return window.localStorage.getItem(key);
@@ -16,6 +18,7 @@ const getStorageItem = (key: string): string | null => {
 };
 
 const setStorageItem = (key: string, value: string | null) => {
+  if (Platform.OS !== 'web') return writePreference(key, value);
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       if (value === null) {
@@ -452,7 +455,7 @@ export const ApiClient = {
   },
 
   // Bookmarks (localStorage + in-memory fallback)
-  getBookmarks: (type: 'devlog' | 'asset' = 'devlog'): string[] => {
+  getBookmarks: (type: 'devlog' | 'asset' | 'game' = 'devlog'): string[] => {
     const raw = getStorageItem(`devground_bookmarks_${type}`);
     if (!raw) return [];
     try {
@@ -462,7 +465,7 @@ export const ApiClient = {
     }
   },
 
-  toggleBookmark: (id: string, type: 'devlog' | 'asset' = 'devlog'): boolean => {
+  toggleBookmark: (id: string, type: 'devlog' | 'asset' | 'game' = 'devlog'): boolean => {
     const current = ApiClient.getBookmarks(type);
     const exists = current.includes(String(id));
     const next = exists ? current.filter((item) => item !== String(id)) : [...current, String(id)];
@@ -470,7 +473,7 @@ export const ApiClient = {
     return !exists;
   },
 
-  isBookmarked: (id: string, type: 'devlog' | 'asset' = 'devlog'): boolean => {
+  isBookmarked: (id: string, type: 'devlog' | 'asset' | 'game' = 'devlog'): boolean => {
     return ApiClient.getBookmarks(type).includes(String(id));
   },
 
@@ -504,8 +507,8 @@ export const ApiClient = {
   },
 
   getShowcases: async (): Promise<any[]> => {
-    const response = await fetch(`${BASE_URL}/showcases`);
-    if (!response.ok) return [];
+    const response = await fetchWithRetry(`${BASE_URL}/showcases`, {}, 1, 15000);
+    if (!response.ok) throw new Error('쇼케이스 조회 실패');
     return await response.json();
   },
 
@@ -582,11 +585,12 @@ export const ApiClient = {
   },
 
   reportContent: async (data: { target_type: string; target_id: string; target_author?: string; reason: string; reporter?: string }): Promise<void> => {
-    await fetch(`${BASE_URL}/reports`, {
+    const response = await fetch(`${BASE_URL}/reports`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
+    if (!response.ok) throw new Error('신고 접수 실패');
   },
 
   getBlockedUsers: (): string[] => {

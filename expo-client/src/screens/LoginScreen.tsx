@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Image } from 'react-native';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Image } from 'react-native';
 import { Theme } from '../theme';
 import { NeumorphView } from '../components/NeumorphView';
 import { ApiClient } from '../api/ApiClient';
@@ -50,7 +50,7 @@ export const LoginScreen: React.FC<Props> = ({ onLoginSuccess, onGoToSignup, onS
           ApiClient.setUsername(decodedUser);
           onLoginSuccess(decodedUser);
         } else {
-          setError('Failed to get token from login. URL: ' + result.url);
+          setError('로그인 응답을 확인할 수 없습니다.');
         }
       } else {
         setError('Login cancelled or failed: ' + result.type);
@@ -114,7 +114,7 @@ export const LoginScreen: React.FC<Props> = ({ onLoginSuccess, onGoToSignup, onS
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>DevGround</Text>
       
       <View style={styles.form}>
@@ -154,6 +154,8 @@ export const LoginScreen: React.FC<Props> = ({ onLoginSuccess, onGoToSignup, onS
           </NeumorphView>
         </TouchableOpacity>
 
+        {/* iOS offers only the first-party account until equivalent private sign-in is supported. */}
+        {Platform.OS !== 'ios' && <>
         <View style={styles.dividerContainer}>
           <View style={styles.dividerLine} />
           <Text style={styles.dividerText}>OR</Text>
@@ -194,6 +196,7 @@ export const LoginScreen: React.FC<Props> = ({ onLoginSuccess, onGoToSignup, onS
           </TouchableOpacity>
         </View>
 
+        </>}
         <TouchableOpacity style={styles.switchContainer} onPress={onGoToSignup}>
           <Text style={styles.switchText}>Don't have an account? <Text style={styles.switchTextBold}>Sign up</Text></Text>
         </TouchableOpacity>
@@ -206,13 +209,13 @@ export const LoginScreen: React.FC<Props> = ({ onLoginSuccess, onGoToSignup, onS
           </TouchableOpacity>
         )}
       </View>
-    </View>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: Theme.colors.background,
     justifyContent: 'center',
     padding: 32,
