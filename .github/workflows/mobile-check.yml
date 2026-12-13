@@ -1,0 +1,29 @@
+name: DevGround mobile checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/devground-mobile-release]
+    paths: ['expo-client/**', '.easignore', '.github/workflows/mobile-check.yml']
+  pull_request:
+    paths: ['expo-client/**', '.easignore', '.github/workflows/mobile-check.yml']
+permissions:
+  contents: read
+jobs:
+  bundles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: expo-client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: expo-client/package-lock.json
+      - run: npm ci
+      - run: npm run store:check
+      - run: npm run build:web
