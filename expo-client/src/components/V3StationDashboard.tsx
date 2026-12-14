@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Linking } from 'react-native';
 
+const MONO_FONT = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+
 export interface V3StationDashboardProps {
   showcases?: any[];
   windowWidth: number;
@@ -367,7 +369,7 @@ const styles = StyleSheet.create({
     color: '#090B10',
     fontWeight: '800',
     fontSize: 12.5,
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   sectionBlock: {
     gap: 10,
@@ -375,7 +377,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 15,
     fontWeight: '900',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   showcaseGrid: {
     gap: 14,
@@ -401,7 +403,7 @@ const styles = StyleSheet.create({
   badgeRankText: {
     fontSize: 11,
     fontWeight: '900',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   cardThumb: {
     height: 126,
@@ -427,7 +429,7 @@ const styles = StyleSheet.create({
   cardMeta: {
     fontSize: 12,
     color: '#94A3B8',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   cardDesc: {
     fontSize: 13,
@@ -463,7 +465,7 @@ const styles = StyleSheet.create({
   panelHeaderTitle: {
     fontWeight: '900',
     fontSize: 13,
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
     flexShrink: 1,
   },
   liveBadge: {
@@ -476,7 +478,7 @@ const styles = StyleSheet.create({
     color: '#090B10',
     fontWeight: '900',
     fontSize: 11,
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   panelSubtitle: {
     fontSize: 13,
@@ -498,11 +500,11 @@ const styles = StyleSheet.create({
   apiKeyLabel: {
     fontSize: 11,
     color: '#FFD166',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   apiKeyText: {
     color: '#00E5FF',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
     fontSize: 12.5,
     fontWeight: '700',
     marginTop: 2,
@@ -511,7 +513,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: '#94A3B8',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   listItem: {
     flexDirection: 'row',
@@ -525,7 +527,7 @@ const styles = StyleSheet.create({
   },
   listItemRank: {
     fontWeight: '900',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
     width: 30,
     fontSize: 13,
   },
@@ -537,7 +539,7 @@ const styles = StyleSheet.create({
   listItemPts: {
     color: '#00E5FF',
     fontWeight: '800',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
     fontSize: 12.5,
   },
   scoreBar: {
@@ -557,7 +559,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#FFD166',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   critLine: {
     paddingLeft: 8,
@@ -587,7 +589,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   codePreviewText: {
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
     fontSize: 11.5,
     lineHeight: 17,
     color: '#67E8F9',
@@ -617,13 +619,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '900',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   milestoneText: {
     color: '#FFD166',
     fontSize: 11.5,
     fontWeight: '800',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   progressBar: {
     height: 8,
@@ -662,7 +664,7 @@ const styles = StyleSheet.create({
   tagChipText: {
     fontSize: 11,
     color: '#00E5FF',
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
     fontWeight: '700',
   },
   btn: {
@@ -679,7 +681,7 @@ const styles = StyleSheet.create({
     color: '#090B10',
     fontWeight: '800',
     fontSize: 12.5,
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   btnPurple: {
     backgroundColor: '#1E1B4B',
@@ -690,7 +692,7 @@ const styles = StyleSheet.create({
     color: '#E9D5FF',
     fontWeight: '800',
     fontSize: 12.5,
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   btnGold: {
     backgroundColor: '#FFD166',
@@ -699,7 +701,7 @@ const styles = StyleSheet.create({
     color: '#090B10',
     fontWeight: '800',
     fontSize: 12,
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
   btnOutline: {
     backgroundColor: 'transparent',
@@ -710,7 +712,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     fontWeight: '700',
     fontSize: 12.5,
-    fontFamily: 'monospace',
+    fontFamily: MONO_FONT,
   },
 });
 

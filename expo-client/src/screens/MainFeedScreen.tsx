@@ -1578,7 +1578,13 @@ public class EnemyFollowOptimized : MonoBehaviour
             showcases={showcases}
             windowWidth={windowWidth}
             onOpenPlayloopBaas={() => setPlayloopBaasOpen(true)}
-            onOpenPixelStudio={() => setPixelStudioOpen(true)}
+            onOpenPixelStudio={() => {
+              if (Platform.OS === 'web') {
+                setPixelStudioOpen(true);
+              } else {
+                Linking.openURL('https://gamedev-platform-expo-client.vercel.app/pixel-studio.html').catch(() => {});
+              }
+            }}
             onOpenShowcase={(game) => {
               setPreviewGame(game);
               setActiveSection('showcase');

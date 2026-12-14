@@ -99,7 +99,7 @@ export default function App() {
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      document.title = 'DevGround · 인디 게임 개발자 커뮤니티';
+      document.title = '인디게임 공방 플랫폼 · DevGround (도트·인디공방)';
       const ensureMeta = (attr: 'name' | 'property', key: string, content: string) => {
         if (document.querySelector(`meta[${attr}="${key}"]`)) return;
         const el = document.createElement('meta');
