@@ -30,6 +30,7 @@ import { LevelBlueprintModal } from '../components/LevelBlueprintModal';
 import { AchievementsModal } from '../components/AchievementsModal';
 import { DiscoveryFeedModal } from '../components/DiscoveryFeedModal';
 import { DevQnaModal } from '../components/DevQnaModal';
+import { V3StationDashboard } from '../components/V3StationDashboard';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -1045,42 +1046,55 @@ public class EnemyFollowOptimized : MonoBehaviour
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flexGrow: 1 }}>
             <View
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 11,
-                backgroundColor: Theme.colors.primary,
+                paddingHorizontal: 10,
+                paddingVertical: 7,
+                borderRadius: 6,
+                backgroundColor: '#00E5FF',
                 alignItems: 'center',
                 justifyContent: 'center',
-                ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 16px rgba(255, 107, 44, 0.42)' } as any) : {}),
+                ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 14px rgba(0, 229, 255, 0.38)' } as any) : {}),
               }}
             >
-              <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '900', fontFamily: 'monospace' }}>DG</Text>
+              <Text style={{ color: '#090B10', fontSize: 13, fontWeight: '900', fontFamily: 'monospace', letterSpacing: 0.5 }}>v3.0 LIVE</Text>
             </View>
             <View style={{ flexShrink: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                <Text style={styles.wordmark}>DevGround</Text>
-                <View style={{ backgroundColor: Theme.isDark ? 'rgba(255, 107, 44, 0.16)' : '#FFEDD5', borderWidth: 1, borderColor: Theme.colors.primary, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ fontSize: 10, fontWeight: '900', color: Theme.colors.primary, fontFamily: 'monospace' }}>ENGINE FORGE</Text>
-                </View>
+                <Text style={styles.wordmark}>DevGround // 도트·인디공방</Text>
                 <View style={{ backgroundColor: Theme.isDark ? 'rgba(34, 197, 94, 0.14)' : '#DCFCE7', borderWidth: 1, borderColor: Theme.colors.emerald, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: Theme.colors.emerald, fontFamily: 'monospace' }}>
                     ● {serverHealth?.ok ? `ONLINE · ${serverHealth.latencyMs}ms` : '60 FPS'}
                   </Text>
                 </View>
               </View>
-              <Text style={styles.mastheadDescription}>인디 게임 개발자들의 개발일지 · 에셋 포지 · PlayLoop BaaS</Text>
+              <Text style={styles.mastheadDescription}>인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션</Text>
             </View>
           </View>
           <View style={styles.headerActions}>
             <TouchableOpacity
               accessibilityRole="button"
-              style={[styles.quietAction, { backgroundColor: Theme.isDark ? 'rgba(168, 85, 247, 0.16)' : '#F3E8FF', borderColor: Theme.colors.violet }]}
+              style={[styles.quietAction, { backgroundColor: '#1E1B4B', borderColor: '#A855F7' }]}
               onPress={() => setPlayloopBaasOpen(true)}
             >
-              <Text style={[styles.quietActionText, { color: Theme.isDark ? '#E9D5FF' : '#7E22CE' }]}>☁️ PlayLoop BaaS</Text>
+              <Text style={[styles.quietActionText, { color: '#E9D5FF', fontFamily: 'monospace' }]}>☁️ PlayLoop BaaS</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" style={styles.quietAction} onPress={() => handleOpenDmModal()}>
               <Text style={styles.quietActionText}>💌 쪽지함</Text>
+            </TouchableOpacity>
+            {Platform.OS === 'web' && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[styles.quietAction, { backgroundColor: '#FFD166', borderColor: '#FFD166' }]}
+                onPress={() => setPixelStudioOpen(true)}
+              >
+                <Text style={[styles.quietActionText, { color: '#090B10', fontWeight: '800', fontFamily: 'monospace' }]}>🎨 도트 스튜디오</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={[styles.quietAction, { backgroundColor: '#00E5FF', borderColor: '#00E5FF' }]}
+              onPress={onPostClick}
+            >
+              <Text style={[styles.quietActionText, { color: '#090B10', fontWeight: '800', fontFamily: 'monospace' }]}>+ 개발일지 쓰기</Text>
             </TouchableOpacity>
             {username ? (
               <TouchableOpacity accessibilityRole="button" style={styles.quietAction} onPress={handleOpenNotifications}>
@@ -1560,6 +1574,18 @@ public class EnemyFollowOptimized : MonoBehaviour
       {activeSection === 'feed' && (
         <>
           <PwaInstallBanner />
+          <V3StationDashboard
+            showcases={showcases}
+            windowWidth={windowWidth}
+            onOpenPlayloopBaas={() => setPlayloopBaasOpen(true)}
+            onOpenPixelStudio={() => setPixelStudioOpen(true)}
+            onOpenShowcase={(game) => {
+              setPreviewGame(game);
+              setActiveSection('showcase');
+            }}
+            onOpenErrorWiki={() => setErrorWikiOpen(true)}
+            onTagClick={(tag) => handleTagClick(tag)}
+          />
           <View style={styles.jamFeature}>
             <View style={{ flexGrow: 1 }}>
               <Text style={styles.gameTitle}>🔥 개발 중인 게임을 공유해 보세요</Text>

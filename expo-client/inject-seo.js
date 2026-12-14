@@ -21,7 +21,8 @@ if (fs.existsSync(htmlPath)) {
   </style>
   <meta name="application-name" content="DevGround (데브그라운드)" />
   <meta name="author" content="DevGround Indie Game Developer Community" />
-  <meta name="description" content="DevGround(데브그라운드)는 인디 게임 개발자 커뮤니티입니다. Unity(유니티), Unreal Engine(언리얼), Godot(고도) 게임 개발일지(DevLog), 무료 2D·3D·오디오·코드 게임 에셋 공유, 인디게임 웹데모 홍보관, 팀원 모집 보드를 설치·로그인 없이 무료로 이용하세요." />
+  <meta name="keywords" content="DevGround, 데브그라운드, 도트 인디공방, 인디 게임 개발자 커뮤니티, 게임 개발일지, DevLog, 무료 게임 에셋, PlayLoop BaaS, Unity, Unreal Engine, Godot, 48시간 게임잼, 인디 게임 쇼케이스" />
+  <meta name="description" content="DevGround(데브그라운드) // 도트·인디공방 — 인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션. Unity, Unreal, Godot 개발일지(DevLog), 주간 TOP 3 쇼케이스, PlayLoop BaaS, AI 스크립트 코드 감사, 무료 2D·3D·오디오 게임 에셋을 무료로 이용하세요." />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
@@ -53,11 +54,16 @@ if (fs.existsSync(htmlPath)) {
     "@graph": [
       {
         "@type": "WebSite",
-        "name": "DevGround (데브그라운드)",
-        "alternateName": ["DevGround", "데브그라운드", "인디 게임 개발자 커뮤니티", "Indie Game DevLog & Asset Hub", "GameDev Platform"],
+        "name": "DevGround (데브그라운드) // 도트·인디공방",
+        "alternateName": ["DevGround", "데브그라운드", "도트 인디공방", "인디 게임 개발자 커뮤니티", "Indie Game DevLog & Asset Hub", "GameDev Platform"],
         "url": "https://gamedev-platform-expo-client.vercel.app/",
         "inLanguage": ["ko", "en"],
-        "description": "인디 게임 개발자들과 1인 게임 창작자들이 Unity, Unreal Engine, Godot 개발일지(DevLog)와 무료 2D/3D/Audio/Code 게임 에셋을 공유하고 팀원을 모집하는 글로벌 커뮤니티 플랫폼입니다."
+        "description": "인디 게임 개발자들과 1인 게임 창작자들이 Unity, Unreal Engine, Godot 개발일지(DevLog), 주간 쇼케이스, PlayLoop BaaS, 무료 2D/3D/Audio/Code 게임 에셋을 공유하고 팀원을 모집하는 글로벌 커뮤니티 플랫폼입니다.",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://gamedev-platform-expo-client.vercel.app/?q={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
       },
       {
         "@type": "SoftwareApplication",
@@ -103,7 +109,7 @@ if (fs.existsSync(htmlPath)) {
     html = html.replace('<html lang="en">', '<html lang="ko">');
     html = html.replace(
       /<title>[\s\S]*?<\/title>/,
-      '<title>DevGround · 인디 게임 개발자 커뮤니티</title>'
+      '<title>DevGround // 도트·인디공방 · 인디 게임 개발자 커뮤니티</title>'
     );
     html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, fallback);
     fs.writeFileSync(htmlPath, html, 'utf8');

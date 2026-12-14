@@ -8,18 +8,23 @@ cd /d "E:\gamedev-platform"
 set GIT_EXE=C:\Users\youmi\AppData\Local\GitHubDesktop\app-3.6.5\resources\app\git\cmd\git.exe
 if not exist "%GIT_EXE%" set GIT_EXE=git
 
-echo [1/3] 변경사항을 커밋하고 main 브랜치에 병합합니다...
-"%GIT_EXE%" add -A
-"%GIT_EXE%" commit -m "fix(ui): fix Top Story Bar BaaS modal handler and sync latest UI to main"
+echo [1/3] 변경사항을 커밋하고 main 브랜치에 반영합니다...
 "%GIT_EXE%" checkout main
-"%GIT_EXE%" merge devground/google-search-seo --no-edit
+"%GIT_EXE%" add -A
+"%GIT_EXE%" commit -m "feat(ui): apply DevGround v3.0 station layout and enhance Google SEO"
 
-echo [2/3] GitHub (youminan200/gamedev-platform) main 브랜치로 푸시합니다...
-"%GIT_EXE%" push origin main
-
-echo [3/3] Expo 웹 빌드를 검증합니다...
+echo [2/3] Expo 웹 빌드 및 SEO 메타 태그를 생성·검증합니다...
 cd /d "E:\gamedev-platform\expo-client"
 call npx expo export -p web && node inject-seo.js
+if errorlevel 1 (
+  echo ❌ Expo 웹 빌드에 실패했습니다.
+  pause
+  exit /b 1
+)
+
+echo [3/3] GitHub (youminan200/gamedev-platform) main 브랜치로 푸시하여 Vercel 배포를 시작합니다...
+cd /d "E:\gamedev-platform"
+"%GIT_EXE%" push origin main
 
 echo.
 echo ✅ https://gamedev-platform-expo-client.vercel.app/ 업데이트 배포가 완료되었습니다!
