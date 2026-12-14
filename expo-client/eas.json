@@ -14,7 +14,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://gamedev-platform.onrender.com/api"
+        "EXPO_PUBLIC_API_URL": "https://gamedev-platform.onrender.com/api",
+        "EAS_BUILD_NO_EXPO_GO_WARNING": "true"
       }
     },
     "production": {
@@ -26,7 +27,8 @@
         "resourceClass": "m-medium"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://gamedev-platform.onrender.com/api"
+        "EXPO_PUBLIC_API_URL": "https://gamedev-platform.onrender.com/api",
+        "EAS_BUILD_NO_EXPO_GO_WARNING": "true"
       }
     }
   },

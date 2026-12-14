@@ -21,3 +21,9 @@ local.properties
 # Python
 __pycache__/
 *.pyc
+
+# Android signing keystores (never commit)
+*.jks
+*.p12
+temp_key.pem
+temp_cert.pem

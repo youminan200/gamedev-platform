@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "DevGround - 인디게임 공방",
-    "slug": "expo-client",
+    "slug": "devground",
     "scheme": "devground",
     "version": "3.0.0",
     "orientation": "portrait",
