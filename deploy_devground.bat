@@ -11,7 +11,7 @@ if not exist "%GIT_EXE%" set GIT_EXE=git
 echo [1/3] 변경사항을 커밋하고 main 브랜치에 반영합니다...
 "%GIT_EXE%" checkout main
 "%GIT_EXE%" add -A
-"%GIT_EXE%" commit -m "feat(mobile): configure app.json, eas.json, and iOS/Android store release support"
+"%GIT_EXE%" commit -m "chore(eas): link Expo projectId 45b6d65c-15c0-473a-8c85-ed268f67bedb"
 
 echo [2/3] Expo 웹 빌드 및 SEO 메타 태그를 생성·검증합니다...
 cd /d "E:\gamedev-platform\expo-client"
