@@ -8,10 +8,18 @@ cd /d "E:\gamedev-platform"
 set GIT_EXE=C:\Users\youmi\AppData\Local\GitHubDesktop\app-3.6.5\resources\app\git\cmd\git.exe
 if not exist "%GIT_EXE%" set GIT_EXE=git
 
+echo [0/3] 안드로이드 AAPT2 호환용 PNG 이미지 포맷을 자동 검사·변환합니다...
+powershell -NoProfile -ExecutionPolicy Bypass -File "E:\gamedev-platform\fix_pngs.ps1"
+if errorlevel 1 (
+  echo ❌ PNG 변환에 실패했습니다.
+  pause
+  exit /b 1
+)
+
 echo [1/3] 변경사항을 커밋하고 main 브랜치에 반영합니다...
 "%GIT_EXE%" checkout main
 "%GIT_EXE%" add -A
-"%GIT_EXE%" commit -m "fix(eas): match app.json slug to devground for EAS production build"
+"%GIT_EXE%" commit -m "fix(android): convert fake-PNG assets (kakao, naver, splash) to genuine PNG for AAPT2"
 
 echo [2/3] Expo 웹 빌드 및 SEO 메타 태그를 생성·검증합니다...
 cd /d "E:\gamedev-platform\expo-client"
