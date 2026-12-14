@@ -19,10 +19,10 @@ if (fs.existsSync(htmlPath)) {
     * { box-sizing: border-box; }
     body { background-color: #11131C; }
   </style>
-  <meta name="application-name" content="DevGround (데브그라운드)" />
-  <meta name="author" content="DevGround Indie Game Developer Community" />
-  <meta name="keywords" content="DevGround, 데브그라운드, 도트 인디공방, 인디 게임 개발자 커뮤니티, 게임 개발일지, DevLog, 무료 게임 에셋, PlayLoop BaaS, Unity, Unreal Engine, Godot, 48시간 게임잼, 인디 게임 쇼케이스" />
-  <meta name="description" content="DevGround(데브그라운드) // 도트·인디공방 — 인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션. Unity, Unreal, Godot 개발일지(DevLog), 주간 TOP 3 쇼케이스, PlayLoop BaaS, AI 스크립트 코드 감사, 무료 2D·3D·오디오 게임 에셋을 무료로 이용하세요." />
+  <meta name="application-name" content="인디게임 공방 플랫폼 · DevGround" />
+  <meta name="author" content="인디게임 공방 플랫폼 DevGround" />
+  <meta name="keywords" content="인디게임 공방 플랫폼, 인디게임 공방, 인디게임 공방 플렛폼, 도트 인디공방, DevGround, 데브그라운드, 인디 게임 개발자 커뮤니티, 게임 개발일지, DevLog, 무료 게임 에셋, PlayLoop BaaS, Unity, Unreal Engine, Godot, 48시간 게임잼, 인디 게임 쇼케이스" />
+  <meta name="description" content="인디게임 공방 플랫폼 DevGround(데브그라운드) — 인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션. 도트·BGM·SFX 공방, 주간 TOP 3 쇼케이스, PlayLoop BaaS, AI 스크립트 코드 감사, 개발일지(DevLog) 및 무료 게임 에셋을 한곳에서 이용하세요." />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
@@ -37,14 +37,14 @@ if (fs.existsSync(htmlPath)) {
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ko_KR" />
   <meta property="og:locale:alternate" content="en_US" />
-  <meta property="og:site_name" content="DevGround (데브그라운드)" />
-  <meta property="og:title" content="🎮 DevGround (데브그라운드) - 인디 게임 개발자 커뮤니티 · 개발일지(DevLog) &amp; 무료 에셋 허브" />
-  <meta property="og:description" content="설치·로그인 없이 즐기는 인디 게임 개발일지(DevLog), 웹데모 쇼케이스, 팀원 모집, 2D·3D·Audio·Code 무료 게임 에셋 공유 플랫폼!" />
+  <meta property="og:site_name" content="인디게임 공방 플랫폼 · DevGround" />
+  <meta property="og:title" content="인디게임 공방 플랫폼 · DevGround (도트·인디공방) | 개발일지 · 에셋 · PlayLoop BaaS" />
+  <meta property="og:description" content="인디게임 공방 플랫폼 DevGround — 도트·BGM·SFX 창작 공방, 인디 게임 개발일지(DevLog), 주간 TOP 3 쇼케이스, PlayLoop BaaS, 무료 게임 에셋 공유 스테이션!" />
   <meta property="og:url" content="https://gamedev-platform-expo-client.vercel.app/" />
   <meta property="og:image" content="https://gamedev-platform-expo-client.vercel.app/og-banner.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="🎮 DevGround (데브그라운드) - 인디 게임 개발자 커뮤니티 &amp; 무료 에셋 허브" />
-  <meta name="twitter:description" content="인디 게임 개발자들의 개발일지(DevLog), 웹데모 홍보, 팀원 모집 및 무료 에셋 공유 커뮤니티 (Unity, Unreal, Godot)." />
+  <meta name="twitter:title" content="인디게임 공방 플랫폼 · DevGround (도트·인디공방)" />
+  <meta name="twitter:description" content="인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션 — 인디게임 공방 플랫폼 DevGround (Unity, Unreal, Godot)." />
   <meta name="twitter:image" content="https://gamedev-platform-expo-client.vercel.app/og-banner.png" />
   <link rel="canonical" href="https://gamedev-platform-expo-client.vercel.app/" />
   <link rel="alternate" type="application/rss+xml" title="DevGround RSS Feed" href="https://gamedev-platform-expo-client.vercel.app/rss.xml" />
@@ -54,11 +54,11 @@ if (fs.existsSync(htmlPath)) {
     "@graph": [
       {
         "@type": "WebSite",
-        "name": "DevGround (데브그라운드) // 도트·인디공방",
-        "alternateName": ["DevGround", "데브그라운드", "도트 인디공방", "인디 게임 개발자 커뮤니티", "Indie Game DevLog & Asset Hub", "GameDev Platform"],
+        "name": "인디게임 공방 플랫폼 · DevGround",
+        "alternateName": ["인디게임 공방 플랫폼", "인디게임 공방", "인디게임 공방 플렛폼", "도트·인디공방", "DevGround", "데브그라운드"],
         "url": "https://gamedev-platform-expo-client.vercel.app/",
         "inLanguage": ["ko", "en"],
-        "description": "인디 게임 개발자들과 1인 게임 창작자들이 Unity, Unreal Engine, Godot 개발일지(DevLog), 주간 쇼케이스, PlayLoop BaaS, 무료 2D/3D/Audio/Code 게임 에셋을 공유하고 팀원을 모집하는 글로벌 커뮤니티 플랫폼입니다.",
+        "description": "인디게임 공방 플랫폼 DevGround(데브그라운드)는 1인 게임 개발자와 인디 팀이 도트·BGM·SFX 공방 도구, Unity/Unreal/Godot 개발일지(DevLog), 주간 쇼케이스, PlayLoop BaaS, 무료 게임 에셋을 함께 나누는 창작자 플랫폼입니다.",
         "potentialAction": {
           "@type": "SearchAction",
           "target": "https://gamedev-platform-expo-client.vercel.app/?q={search_term_string}",
@@ -66,8 +66,14 @@ if (fs.existsSync(htmlPath)) {
         }
       },
       {
+        "@type": "Organization",
+        "name": "인디게임 공방 플랫폼 · DevGround",
+        "url": "https://gamedev-platform-expo-client.vercel.app/",
+        "logo": "https://gamedev-platform-expo-client.vercel.app/favicon.png"
+      },
+      {
         "@type": "SoftwareApplication",
-        "name": "DevGround - 게임 개발자 커뮤니티 & 무료 에셋 허브",
+        "name": "인디게임 공방 플랫폼 · DevGround",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Web, Android, iOS, Windows, macOS",
         "offers": {
@@ -94,9 +100,10 @@ if (fs.existsSync(htmlPath)) {
 
   const fallback = `<noscript>
     <main style="max-width:760px;margin:24px auto;padding:16px;color:#f4f4f6">
-      <h1>DevGround · 인디 게임 개발자 커뮤니티</h1>
-      <p>게임 개발일지를 공유하고, 에셋을 찾고, 인디 게임 데모를 둘러보세요. 앱을 사용하려면 JavaScript를 켜세요.</p>
+      <h1>인디게임 공방 플랫폼 · DevGround (도트·인디공방)</h1>
+      <p>인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션. 도트 스튜디오, BGM·SFX 공방, 주간 TOP 3 인디 쇼케이스, PlayLoop BaaS 리더보드, AI 스크립트 코드 감사, 개발일지(DevLog) 및 무료 게임 에셋을 제공합니다.</p>
       <ul>
+        <li><a style="color:#bae6fd" href="/indie-game-workshop-platform.html">인디게임 공방 플랫폼 소개 및 기능 안내</a></li>
         <li><a style="color:#bae6fd" href="/indie-game-community.html">개발일지 작성과 팀원 모집</a></li>
         <li><a style="color:#bae6fd" href="/free-game-assets.html">무료 게임 에셋 사용 가이드</a></li>
         <li><a style="color:#bae6fd" href="/game-devlog-showcase.html">Unity WebGL 빌드와 404 해결</a></li>
@@ -109,7 +116,7 @@ if (fs.existsSync(htmlPath)) {
     html = html.replace('<html lang="en">', '<html lang="ko">');
     html = html.replace(
       /<title>[\s\S]*?<\/title>/,
-      '<title>DevGround // 도트·인디공방 · 인디 게임 개발자 커뮤니티</title>'
+      '<title>인디게임 공방 플랫폼 · DevGround (도트·인디공방)</title>'
     );
     html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, fallback);
     fs.writeFileSync(htmlPath, html, 'utf8');
@@ -118,6 +125,12 @@ if (fs.existsSync(htmlPath)) {
 
   // Generate static SEO topic landing pages so Google/Bing/Naver index multiple keyword-focused entry pages
   const seoPages = [
+    {
+      file: 'indie-game-workshop-platform.html',
+      title: '인디게임 공방 플랫폼 · DevGround (도트·인디공방)',
+      h1: '인디게임 공방 플랫폼 — DevGround (도트·인디공방)',
+      desc: '인디게임 공방 플랫폼 DevGround는 1인 개발자와 인디 팀이 도트 스프라이트 공방, BGM·SFX 스튜디오, 주간 TOP 3 쇼케이스, PlayLoop BaaS, AI 코드 감사, 무료 게임 에셋을 한곳에서 사용하는 창작자 플랫폼입니다.',
+    },
     {
       file: 'indie-game-community.html',
       title: '인디 게임 개발자 커뮤니티 & 팀원 모집 보드 | DevGround (데브그라운드)',
@@ -139,6 +152,17 @@ if (fs.existsSync(htmlPath)) {
   ];
 
   const participation = {
+    'indie-game-workshop-platform.html': {
+      heading: '인디게임 공방 플랫폼에서 바로 할 수 있는 일',
+      steps: [
+        '도트 스튜디오, BGM 스튜디오, SFX 합성기로 게임용 픽셀아트와 8비트 사운드를 브라우저에서 바로 제작하세요.',
+        '주간 TOP 3 인디 쇼케이스에 웹 데모를 등록하고 실시간 QA 평가와 피드백을 받아보세요.',
+        'PlayLoop BaaS 콘솔로 Unity C# / Godot 4 클라우드 리더보드를 1분 만에 연동하고 AI 스크립트 코드 감사로 60FPS 최적화를 점검하세요.',
+        '개발일지(DevLog) 시리즈로 마일스톤 진행률을 기록하고 무료 2D·3D·오디오 에셋을 공유하세요.'
+      ],
+      href: '/',
+      label: '인디게임 공방 플랫폼 바로 열기'
+    },
     'indie-game-community.html': {
       heading: '첫 개발일지에 무엇을 쓰면 좋을까요?',
       steps: [
