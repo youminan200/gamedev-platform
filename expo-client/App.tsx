@@ -12,6 +12,7 @@ import { SignupScreen } from './src/screens/SignupScreen';
 import { AssetFeedScreen } from './src/screens/AssetFeedScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { BottomTabBar, TabType } from './src/components/BottomTabBar';
+import { updateWebSeo, SECTION_SEO_MAP } from './src/utils/seo';
 
 type ScreenState = 
   | { type: 'Splash' }
@@ -98,21 +99,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    if (currentScreen.type === 'AssetHub') {
+      updateWebSeo(SECTION_SEO_MAP.assets);
+    } else if (currentScreen.type === 'Detail') {
+      updateWebSeo({
+        title: `개발일지 #${currentScreen.id} · 인디게임 개발일지 | DevGround // 도트·인디공방`,
+        description: 'DevGround // 도트·인디공방 인디게임 개발일지(DevLog) 본문과 댓글 피드백을 확인하세요.',
+        path: `/?devlog=${encodeURIComponent(currentScreen.id)}`,
+      });
+    } else if (currentScreen.type === 'MainFeed') {
+      updateWebSeo(SECTION_SEO_MAP.feed);
+    }
+  }, [currentScreen]);
+
+  useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      document.title = '인디게임 공방 플랫폼 · DevGround (도트·인디공방)';
-      const ensureMeta = (attr: 'name' | 'property', key: string, content: string) => {
-        if (document.querySelector(`meta[${attr}="${key}"]`)) return;
-        const el = document.createElement('meta');
-        el.setAttribute(attr, key);
-        document.head.appendChild(el);
-        el.setAttribute('content', content);
-      };
-      ensureMeta('property', 'og:title', 'DevGround - 인디 게임 개발자 개발일지 & 에셋 허브');
-      ensureMeta('property', 'og:description', '인디 게임 개발자들의 실시간 개발일지(DevLog) 및 2D/3D/Audio 무료 에셋 공유 플랫폼');
-      ensureMeta('property', 'og:url', 'https://gamedev-platform-expo-client.vercel.app/');
-      ensureMeta('property', 'og:type', 'website');
-      ensureMeta('property', 'og:image', 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1200&q=80');
-      ensureMeta('name', 'twitter:card', 'summary_large_image');
+      updateWebSeo(SECTION_SEO_MAP.feed);
 
       const params = new URLSearchParams(window.location.search);
       const sharedDevlogId = params.get('devlog');

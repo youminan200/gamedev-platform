@@ -31,6 +31,7 @@ import { AchievementsModal } from '../components/AchievementsModal';
 import { DiscoveryFeedModal } from '../components/DiscoveryFeedModal';
 import { DevQnaModal } from '../components/DevQnaModal';
 import { V3StationDashboard } from '../components/V3StationDashboard';
+import { updateWebSeo, SECTION_SEO_MAP } from '../utils/seo';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -99,10 +100,18 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [leaderboardVisible, setLeaderboardVisible] = useState(false);
   const [toolboxVisible, setToolboxVisible] = useState(false);
   const [lang, setLang] = useState<'ko' | 'en'>('ko');
-  const [activeSection, setActiveSection] = useState<'feed' | 'showcase' | 'tools' | 'jam'>(() =>
-    Platform.OS === 'web' && typeof window !== 'undefined'
-      && new URLSearchParams(window.location.search).get('view') === 'showcase' ? 'showcase' : 'feed'
-  );
+  const [activeSection, setActiveSection] = useState<'feed' | 'showcase' | 'tools' | 'jam'>(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const view = new URLSearchParams(window.location.search).get('view');
+      if (view === 'showcase' || view === 'tools' || view === 'jam') return view;
+    }
+    return 'feed';
+  });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    updateWebSeo(SECTION_SEO_MAP[activeSection] || SECTION_SEO_MAP.feed);
+  }, [activeSection]);
   const [jamEntries, setJamEntries] = useState([
     { id: 'jam-1', title: '1-Bit Crypt', author: 'PixelKnight', engine: 'Godot 4', url: 'https://itch.io', votes: 14, desc: '단색 도트만으로 구현한 턴제 던전 크롤러', funScore: 4.9, juiceScore: 4.8, artScore: 5.0, soundScore: 4.7 },
     { id: 'jam-2', title: 'Dash & Parry', author: 'ShaderWizard', engine: 'Unity WebGL', url: 'https://itch.io', votes: 9, desc: '48시간 만에 만든 보스 러시 프로토타입', funScore: 4.8, juiceScore: 5.0, artScore: 4.6, soundScore: 4.8 },
@@ -1059,7 +1068,7 @@ public class EnemyFollowOptimized : MonoBehaviour
             </View>
             <View style={{ flexShrink: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                <Text style={styles.wordmark}>DevGround // 도트·인디공방</Text>
+                <Text accessibilityRole="header" aria-level={1} style={styles.wordmark}>DevGround // 도트·인디공방</Text>
                 <View style={{ backgroundColor: Theme.isDark ? 'rgba(34, 197, 94, 0.14)' : '#DCFCE7', borderWidth: 1, borderColor: Theme.colors.emerald, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: Theme.colors.emerald, fontFamily: 'monospace' }}>
                     ● {serverHealth?.ok ? `ONLINE · ${serverHealth.latencyMs}ms` : '60 FPS'}

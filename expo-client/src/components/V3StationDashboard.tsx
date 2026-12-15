@@ -121,7 +121,7 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
 
       {/* 1. 주간 TOP 3 인디 쇼케이스 */}
       <View style={styles.sectionBlock}>
-        <Text style={[styles.sectionTitle, { color: '#FFD166' }]}>
+        <Text accessibilityRole="header" aria-level={2} style={[styles.sectionTitle, { color: '#FFD166' }]}>
           🏆 금주의 인기 쇼케이스 TOP 3 (Weekly Playtest Ranking)
         </Text>
         <View style={[styles.showcaseGrid, { flexDirection: isWide ? 'row' : 'column' }]}>
@@ -180,7 +180,7 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
         {/* MOD_34: PlayLoop BaaS Console */}
         <View style={styles.panel}>
           <View style={styles.panelHeader}>
-            <Text style={[styles.panelHeaderTitle, { color: '#00E5FF' }]}>
+            <Text accessibilityRole="header" aria-level={2} style={[styles.panelHeaderTitle, { color: '#00E5FF' }]}>
               ☁️ MOD_34 // PLAYLOOP_MICRO_BAAS_CONSOLE
             </Text>
             <View style={styles.liveBadge}>
@@ -236,7 +236,7 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
         {/* MOD_03: AI Code Reviewer */}
         <View style={styles.panel}>
           <View style={styles.panelHeader}>
-            <Text style={[styles.panelHeaderTitle, { color: '#A855F7' }]}>
+            <Text accessibilityRole="header" aria-level={2} style={[styles.panelHeaderTitle, { color: '#A855F7' }]}>
               ⚡ MOD_03 // AI SCRIPT CODE AUDITOR
             </Text>
             <View style={[styles.liveBadge, { backgroundColor: '#A855F7' }]}>

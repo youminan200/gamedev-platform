@@ -1,4 +1,12 @@
 User-agent: *
 Allow: /
 
+# Google Search
+User-agent: Googlebot
+Allow: /
+
+# Naver Search Advisor (Yeti)
+User-agent: Yeti
+Allow: /
+
 Sitemap: https://gamedev-platform-expo-client.vercel.app/sitemap.xml

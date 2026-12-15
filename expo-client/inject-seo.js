@@ -5,8 +5,77 @@ const https = require('https');
 const distDir = path.join(__dirname, 'dist');
 const htmlPath = path.join(distDir, 'index.html');
 
-if (fs.existsSync(htmlPath)) {
+// =========================================================================
+// [배포 환경 설정] 커스텀 도메인 연결 시 Vercel 환경변수 SITE_URL 설정
+// 예: SITE_URL=https://devground.kr
+// =========================================================================
+const SITE_URL = (
+  process.env.SITE_URL ||
+  process.env.EXPO_PUBLIC_SITE_URL ||
+  'https://gamedev-platform-expo-client.vercel.app'
+).replace(/\/$/, '');
+
+const API_BASE_URL = (
+  process.env.EXPO_PUBLIC_API_URL || 'https://gamedev-platform.onrender.com/api'
+).replace(/\/$/, '');
+
+// =========================================================================
+// [검색엔진 소유권 인증 태그]
+// Vercel 환경변수 또는 아래 빈 문자열에 인증 content 값을 입력하세요.
+// - 구글 서치 콘솔: GOOGLE_SITE_VERIFICATION
+// - 네이버 서치어드바이저: NAVER_SITE_VERIFICATION
+// =========================================================================
+const GOOGLE_VERIFICATION = process.env.GOOGLE_SITE_VERIFICATION || '';
+const NAVER_VERIFICATION = process.env.NAVER_SITE_VERIFICATION || '';
+
+const TODAY = new Date().toISOString().slice(0, 10);
+
+function fetchJson(url, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    try {
+      const req = https.get(url, { timeout: timeoutMs }, (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          return resolve([]);
+        }
+        let body = '';
+        res.on('data', (chunk) => (body += chunk));
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(body);
+            resolve(Array.isArray(parsed) ? parsed : []);
+          } catch {
+            resolve([]);
+          }
+        });
+      });
+      req.on('timeout', () => {
+        req.destroy();
+        resolve([]);
+      });
+      req.on('error', () => resolve([]));
+    } catch {
+      resolve([]);
+    }
+  });
+}
+
+async function run() {
+  if (!fs.existsSync(htmlPath)) {
+    console.log('dist/index.html not found; skipping SEO injection.');
+    return;
+  }
+
   let html = fs.readFileSync(htmlPath, 'utf8');
+
+  const verificationMeta = [
+    GOOGLE_VERIFICATION
+      ? `  <meta name="google-site-verification" content="${GOOGLE_VERIFICATION}" />`
+      : '  <!-- Google Search Console: <meta name="google-site-verification" content="여기에_구글_인증코드" /> -->',
+    NAVER_VERIFICATION
+      ? `  <meta name="naver-site-verification" content="${NAVER_VERIFICATION}" />`
+      : '  <!-- Naver Search Advisor: <meta name="naver-site-verification" content="여기에_네이버_인증코드" /> -->',
+  ].join('\n');
 
   const seoTags = `
   <style>
@@ -17,12 +86,13 @@ if (fs.existsSync(htmlPath)) {
       font-style: normal;
     }
     * { box-sizing: border-box; }
-    body { background-color: #11131C; }
+    body { background-color: #090B10; }
   </style>
-  <meta name="application-name" content="인디게임 공방 플랫폼 · DevGround" />
-  <meta name="author" content="인디게임 공방 플랫폼 DevGround" />
-  <meta name="keywords" content="인디게임 공방 플랫폼, 인디게임 공방, 인디게임 공방 플렛폼, 도트 인디공방, DevGround, 데브그라운드, 인디 게임 개발자 커뮤니티, 게임 개발일지, DevLog, 무료 게임 에셋, PlayLoop BaaS, Unity, Unreal Engine, Godot, 48시간 게임잼, 인디 게임 쇼케이스" />
-  <meta name="description" content="인디게임 공방 플랫폼 DevGround(데브그라운드) — 인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션. 도트·BGM·SFX 공방, 주간 TOP 3 쇼케이스, PlayLoop BaaS, AI 스크립트 코드 감사, 개발일지(DevLog) 및 무료 게임 에셋을 한곳에서 이용하세요." />
+${verificationMeta}
+  <meta name="application-name" content="DevGround // 도트·인디공방" />
+  <meta name="author" content="DevGround // 도트·인디공방" />
+  <meta name="keywords" content="인디게임 개발, 도트 그래픽, 무료 게임 에셋, 게임잼, 인디게임 쇼케이스, 개발일지, DevGround, 도트·인디공방, 인디게임 공방 플랫폼, PlayLoop BaaS, Unity, Unreal Engine, Godot" />
+  <meta name="description" content="DevGround // 도트·인디공방 — 인디게임 개발자를 위한 창작 스테이션. 개발일지(DevLog), 도트 그래픽 스튜디오, 무료 게임 에셋 창고, 48H 게임잼, 인디게임 쇼케이스, PlayLoop BaaS를 설치 없이 무료로 이용하세요." />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
@@ -30,52 +100,64 @@ if (fs.existsSync(htmlPath)) {
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="DevGround" />
-  <link rel="alternate" hreflang="ko" href="https://gamedev-platform-expo-client.vercel.app/" />
-  <link rel="alternate" hreflang="en" href="https://gamedev-platform-expo-client.vercel.app/" />
-  <link rel="alternate" hreflang="x-default" href="https://gamedev-platform-expo-client.vercel.app/" />
+  <link rel="alternate" hreflang="ko" href="${SITE_URL}/" />
+  <link rel="alternate" hreflang="x-default" href="${SITE_URL}/" />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ko_KR" />
-  <meta property="og:locale:alternate" content="en_US" />
-  <meta property="og:site_name" content="인디게임 공방 플랫폼 · DevGround" />
-  <meta property="og:title" content="인디게임 공방 플랫폼 · DevGround (도트·인디공방) | 개발일지 · 에셋 · PlayLoop BaaS" />
-  <meta property="og:description" content="인디게임 공방 플랫폼 DevGround — 도트·BGM·SFX 창작 공방, 인디 게임 개발일지(DevLog), 주간 TOP 3 쇼케이스, PlayLoop BaaS, 무료 게임 에셋 공유 스테이션!" />
-  <meta property="og:url" content="https://gamedev-platform-expo-client.vercel.app/" />
-  <meta property="og:image" content="https://gamedev-platform-expo-client.vercel.app/og-banner.png" />
+  <meta property="og:site_name" content="DevGround // 도트·인디공방" />
+  <meta property="og:title" content="DevGround // 도트·인디공방 · 인디게임 개발일지 · 무료 에셋 · 쇼케이스" />
+  <meta property="og:description" content="인디게임 개발, 도트 그래픽 공방, 무료 게임 에셋, 48H 게임잼, 주간 TOP 3 인디게임 쇼케이스, PlayLoop BaaS를 한곳에서!" />
+  <meta property="og:url" content="${SITE_URL}/" />
+  <meta property="og:image" content="${SITE_URL}/og-banner.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="DevGround // 도트·인디공방 인디게임 개발 플랫폼" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="인디게임 공방 플랫폼 · DevGround (도트·인디공방)" />
-  <meta name="twitter:description" content="인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션 — 인디게임 공방 플랫폼 DevGround (Unity, Unreal, Godot)." />
-  <meta name="twitter:image" content="https://gamedev-platform-expo-client.vercel.app/og-banner.png" />
-  <link rel="canonical" href="https://gamedev-platform-expo-client.vercel.app/" />
-  <link rel="alternate" type="application/rss+xml" title="DevGround RSS Feed" href="https://gamedev-platform-expo-client.vercel.app/rss.xml" />
+  <meta name="twitter:title" content="DevGround // 도트·인디공방 · 인디게임 개발 플랫폼" />
+  <meta name="twitter:description" content="개발일지, 도트 그래픽 스튜디오, 무료 게임 에셋, 48H 게임잼, 인디게임 쇼케이스, PlayLoop BaaS." />
+  <meta name="twitter:image" content="${SITE_URL}/og-banner.png" />
+  <link rel="canonical" href="${SITE_URL}/" />
+  <link rel="alternate" type="application/rss+xml" title="DevGround RSS Feed" href="${SITE_URL}/rss.xml" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "WebSite",
-        "name": "인디게임 공방 플랫폼 · DevGround",
-        "alternateName": ["인디게임 공방 플랫폼", "인디게임 공방", "인디게임 공방 플렛폼", "도트·인디공방", "DevGround", "데브그라운드"],
-        "url": "https://gamedev-platform-expo-client.vercel.app/",
-        "inLanguage": ["ko", "en"],
-        "description": "인디게임 공방 플랫폼 DevGround(데브그라운드)는 1인 게임 개발자와 인디 팀이 도트·BGM·SFX 공방 도구, Unity/Unreal/Godot 개발일지(DevLog), 주간 쇼케이스, PlayLoop BaaS, 무료 게임 에셋을 함께 나누는 창작자 플랫폼입니다.",
+        "name": "DevGround // 도트·인디공방",
+        "alternateName": ["DevGround", "도트·인디공방", "인디게임 공방 플랫폼", "데브그라운드"],
+        "url": "${SITE_URL}/",
+        "inLanguage": "ko",
+        "description": "인디게임 개발, 도트 그래픽 스튜디오, 무료 게임 에셋, 48H 게임잼, 인디게임 쇼케이스, 개발일지(DevLog) 및 PlayLoop BaaS를 제공하는 창작자 플랫폼입니다.",
         "potentialAction": {
           "@type": "SearchAction",
-          "target": "https://gamedev-platform-expo-client.vercel.app/?q={search_term_string}",
+          "target": "${SITE_URL}/?q={search_term_string}",
           "query-input": "required name=search_term_string"
         }
       },
       {
         "@type": "Organization",
-        "name": "인디게임 공방 플랫폼 · DevGround",
-        "url": "https://gamedev-platform-expo-client.vercel.app/",
-        "logo": "https://gamedev-platform-expo-client.vercel.app/favicon.png"
+        "name": "DevGround // 도트·인디공방",
+        "url": "${SITE_URL}/",
+        "logo": "${SITE_URL}/favicon.png"
       },
       {
-        "@type": "SoftwareApplication",
-        "name": "인디게임 공방 플랫폼 · DevGround",
+        "@type": "WebApplication",
+        "name": "DevGround // 도트·인디공방",
+        "url": "${SITE_URL}/",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Web, Android, iOS, Windows, macOS",
+        "browserRequirements": "Requires JavaScript. Modern HTML5 browser.",
+        "inLanguage": "ko",
+        "featureList": [
+          "인디게임 개발일지(DevLog) 및 마일스톤 시리즈",
+          "주간 TOP 3 인디게임 쇼케이스 및 실시간 QA 평가",
+          "48H 실시간 게임잼 아레나 및 팀원 스쿼드 모집",
+          "웹 도트 그래픽 스튜디오 및 8비트 BGM/SFX 공방",
+          "무료 2D·3D·오디오·C# 게임 에셋 창고",
+          "PlayLoop Micro BaaS 클라우드 리더보드 및 AI 스크립트 코드 감사"
+        ],
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -99,107 +181,138 @@ if (fs.existsSync(htmlPath)) {
   </script>`;
 
   const fallback = `<noscript>
-    <main style="max-width:760px;margin:24px auto;padding:16px;color:#f4f4f6">
-      <h1>인디게임 공방 플랫폼 · DevGround (도트·인디공방)</h1>
-      <p>인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션. 도트 스튜디오, BGM·SFX 공방, 주간 TOP 3 인디 쇼케이스, PlayLoop BaaS 리더보드, AI 스크립트 코드 감사, 개발일지(DevLog) 및 무료 게임 에셋을 제공합니다.</p>
-      <ul>
-        <li><a style="color:#bae6fd" href="/indie-game-workshop-platform.html">인디게임 공방 플랫폼 소개 및 기능 안내</a></li>
-        <li><a style="color:#bae6fd" href="/indie-game-community.html">개발일지 작성과 팀원 모집</a></li>
-        <li><a style="color:#bae6fd" href="/free-game-assets.html">무료 게임 에셋 사용 가이드</a></li>
-        <li><a style="color:#bae6fd" href="/game-devlog-showcase.html">Unity WebGL 빌드와 404 해결</a></li>
-      </ul>
+    <header style="max-width:820px;margin:24px auto 0;padding:16px;color:#f8fafc">
+      <h1>DevGround // 도트·인디공방 — 인디게임 개발 &amp; 창작 플랫폼</h1>
+      <p>인디게임 개발, 도트 그래픽, 무료 게임 에셋, 48H 게임잼, 인디게임 쇼케이스, 개발일지(DevLog) 및 PlayLoop BaaS를 한곳에서 이용하세요.</p>
+    </header>
+    <main style="max-width:820px;margin:0 auto 24px;padding:16px;color:#cbd5e1">
+      <section>
+        <h2>주요 서비스 바로가기</h2>
+        <nav aria-label="DevGround 주요 페이지">
+          <ul>
+            <li><a style="color:#38bdf8" href="/indie-game-workshop-platform.html">DevGround // 도트·인디공방 플랫폼 안내</a></li>
+            <li><a style="color:#38bdf8" href="/indie-game-community.html">인디게임 개발일지(DevLog) &amp; 팀원 모집</a></li>
+            <li><a style="color:#38bdf8" href="/game-devlog-showcase.html">인디게임 쇼케이스 TOP 3 &amp; 웹 데모</a></li>
+            <li><a style="color:#38bdf8" href="/game-jam-48h.html">48H 실시간 게임잼 아레나</a></li>
+            <li><a style="color:#38bdf8" href="/pixel-studio.html">도트 그래픽 스튜디오 (웹 픽셀아트 공방)</a></li>
+            <li><a style="color:#38bdf8" href="/free-game-assets.html">무료 게임 에셋 창고 (2D 도트·3D·사운드·코드)</a></li>
+            <li><a style="color:#38bdf8" href="/playloop-baas.html">PlayLoop Micro BaaS 클라우드 리더보드</a></li>
+          </ul>
+        </nav>
+      </section>
     </main>
   </noscript>`;
 
   if (!html.includes('og:title')) {
     html = html.replace('</head>', `${seoTags}\n</head>`);
-    html = html.replace('<html lang="en">', '<html lang="ko">');
+    html = html.replace(/<html lang="[^"]*">/, '<html lang="ko">');
     html = html.replace(
       /<title>[\s\S]*?<\/title>/,
-      '<title>인디게임 공방 플랫폼 · DevGround (도트·인디공방)</title>'
+      '<title>DevGround // 도트·인디공방 · 인디게임 개발일지 · 무료 게임 에셋</title>'
     );
     html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, fallback);
     fs.writeFileSync(htmlPath, html, 'utf8');
-    console.log('Injected super-rich SEO schema & crawlable semantic HTML into dist/index.html');
+    console.log('Injected SEO meta tags, WebApplication JSON-LD & semantic HTML into dist/index.html');
   }
 
-  // Generate static SEO topic landing pages so Google/Bing/Naver index multiple keyword-focused entry pages
+  // Generate 6 keyword-focused static HTML5 SEO landing pages for Google & Naver bots
   const seoPages = [
     {
       file: 'indie-game-workshop-platform.html',
-      title: '인디게임 공방 플랫폼 · DevGround (도트·인디공방)',
-      h1: '인디게임 공방 플랫폼 — DevGround (도트·인디공방)',
-      desc: '인디게임 공방 플랫폼 DevGround는 1인 개발자와 인디 팀이 도트 스프라이트 공방, BGM·SFX 스튜디오, 주간 TOP 3 쇼케이스, PlayLoop BaaS, AI 코드 감사, 무료 게임 에셋을 한곳에서 사용하는 창작자 플랫폼입니다.',
+      title: 'DevGround // 도트·인디공방 · 인디게임 개발 공방 플랫폼',
+      h1: 'DevGround // 도트·인디공방 — 인디게임 공방 플랫폼',
+      keywords: '인디게임 개발, 도트 그래픽, 무료 게임 에셋, 게임잼, 인디게임 쇼케이스, 개발일지, DevGround, 도트·인디공방',
+      desc: '인디게임 개발자와 1인 창작자를 위한 도트·인디공방. 개발일지(DevLog), 도트 그래픽 스튜디오, 48H 게임잼, 주간 쇼케이스, PlayLoop BaaS, 무료 게임 에셋을 한곳에서 이용하세요.',
+      heading: 'DevGround // 도트·인디공방 핵심 기능',
+      steps: [
+        '도트 스튜디오, 8비트 BGM 시퀀서, SFX 합성기로 게임용 도트 그래픽과 사운드를 브라우저에서 즉시 제작하세요.',
+        '주간 TOP 3 인디게임 쇼케이스에 웹 데모를 등록하고 실시간 QA 피드백을 받아보세요.',
+        'PlayLoop BaaS 콘솔로 Unity C# / Godot 4 클라우드 리더보드를 1분 만에 연동하고 AI 스크립트 코드 감사로 60FPS를 방어하세요.',
+        '개발일지(DevLog) 시리즈로 마일스톤을 기록하고 무료 2D·3D·오디오 에셋을 공유하세요.'
+      ],
+      href: '/',
+      label: 'DevGround 메인 플랫폼 열기'
     },
     {
       file: 'indie-game-community.html',
-      title: '인디 게임 개발자 커뮤니티 & 팀원 모집 보드 | DevGround (데브그라운드)',
-      h1: '인디 게임 개발자 커뮤니티 & 인디게임 팀원 모집 (DevGround)',
-      desc: '1인 게임 개발자와 인디팀을 위한 개발일지(DevLog) 공유 및 프로그래머·2D 도트 아티스트·3D 모델러·사운드 디자이너 팀원 모집 커뮤니티입니다.',
-    },
-    {
-      file: 'free-game-assets.html',
-      title: '무료 게임 에셋 공유 허브 (2D 도트 · 3D 모델 · 효과음 · Unity C# 코드) | DevGround',
-      h1: '무료 게임 개발 에셋 허브 (2D / 3D / Audio / UI / C# Code Assets)',
-      desc: 'Unity, Unreal Engine, Godot 인디 게임 개발에 바로 쓸 수 있는 무료 2D 픽셀아트 타일셋, 3D 로우폴리 모델, 8비트 효과음(SFX) 미리듣기, C# 스크립트 스니펫을 다운로드하세요.',
+      title: '인디게임 개발일지(DevLog) & 팀원 모집 | DevGround // 도트·인디공방',
+      h1: '인디게임 개발일지(DevLog) & 인디게임 팀원 모집',
+      keywords: '개발일지, DevLog, 인디게임 개발, 팀원 모집, Unity, Godot, Unreal, DevGround',
+      desc: '1인 게임 개발자와 인디팀을 위한 개발일지(DevLog) 공유 및 프로그래머·도트 그래픽 아티스트·3D 모델러·사운드 디자이너 팀원 모집 커뮤니티입니다.',
+      heading: '첫 개발일지에 무엇을 쓰면 좋을까요?',
+      steps: [
+        '게임을 한 문장으로 소개하고, 현재 플레이하거나 볼 수 있는 핵심 장면을 공유하세요.',
+        '작업 스크린샷이나 GIF를 올리고, 조작감·밸런스처럼 피드백 받고 싶은 질문을 덧붙이세요.',
+        '팀원이 필요하다면 엔진, 필요한 포지션, 예상 작업량, 연락 수단을 명확히 남겨보세요.'
+      ],
+      href: '/',
+      label: '개발일지 피드 바로가기'
     },
     {
       file: 'game-devlog-showcase.html',
-      title: 'Unity WebGL 빌드와 404 해결 가이드 | DevGround',
-      h1: 'Unity WebGL 빌드와 404 해결 가이드',
-      desc: 'SIGNAL BLACKOUT을 WebGL로 실행하면서 겪은 모듈 설치 오류, 404, 로컬 서버 연결 문제를 확인하는 방법입니다.',
+      title: '인디게임 쇼케이스 TOP 3 & Unity WebGL 가이드 | DevGround // 도트·인디공방',
+      h1: '인디게임 쇼케이스 & Unity WebGL 데모 배포 가이드',
+      keywords: '인디게임 쇼케이스, 웹 데모, Unity WebGL, 인디게임 개발, QA 테스트, DevGround',
+      desc: '주간 인기 인디게임 쇼케이스 TOP 3 작품을 브라우저에서 바로 플레이하고, Unity WebGL 데모 빌드 및 404 해결 방법을 확인하세요.',
+      heading: 'Unity WebGL 데모를 쇼케이스에 공유하기 전 체크리스트',
+      steps: [
+        'Unity Hub에서 현재 에디터 버전의 Web Build Support 모듈이 정상 설치되었는지 확인하세요.',
+        '빌드 폴더에 index.html과 Build 폴더가 함께 있는지 확인하고, 로컬 서버(python -m http.server 8081)로 먼저 실행해 보세요.',
+        '개발자 도구 Network 탭에서 .data, .wasm 파일이 200 OK로 로드되는지 점검하세요.',
+        'HTTPS 주소로 호스팅한 뒤 DevGround 인디게임 쇼케이스에 데모 URL을 등록하고 QA 평가를 받아보세요.'
+      ],
+      href: '/?view=showcase',
+      label: '인디게임 쇼케이스 열기'
+    },
+    {
+      file: 'game-jam-48h.html',
+      title: '48H 인디게임 게임잼 아레나 & 스쿼드 모집 | DevGround // 도트·인디공방',
+      h1: '48H 실시간 인디게임 게임잼 아레나',
+      keywords: '게임잼, 48시간 게임잼, 인디게임 개발, 스쿼드 모집, 프로토타입, DevGround',
+      desc: '매주 열리는 48시간 인디게임 게임잼에 참가해 랜덤 테마로 프로토타입을 출품하고, 4축 평가(참신성·타격감·아트·사운드)와 원클릭 스쿼드 합류를 경험하세요.',
+      heading: '48H 게임잼 참여 방법',
+      steps: [
+        '이번 주 공식 테마를 확인하고 48시간 안에 플레이 가능한 미니 프로토타입을 제작하세요.',
+        '팀원이 필요하면 게임잼 스쿼드 룸에서 [프로그래머 / 도트 / 사운드 / 기획] 빈자리에 원클릭으로 합류하세요.',
+        '웹 데모 URL과 함께 출품작을 등록하고, 다른 참가자들과 4축 평점 투표를 주고받으세요.'
+      ],
+      href: '/?view=jam',
+      label: '48H 게임잼 아레나 입장'
+    },
+    {
+      file: 'free-game-assets.html',
+      title: '무료 게임 에셋 창고 (2D 도트 그래픽 · 3D · 효과음 · C# 코드) | DevGround',
+      h1: '무료 게임 에셋 창고 (2D 도트 · 3D · Audio · Code)',
+      keywords: '무료 게임 에셋, 도트 그래픽, 픽셀아트 타일셋, 효과음, Unity C# 코드, 인디게임 개발, DevGround',
+      desc: 'Unity, Unreal Engine, Godot 인디게임 개발에 바로 쓸 수 있는 무료 2D 도트 그래픽 타일셋, 3D 로우폴리 모델, 8비트 효과음(SFX), C# 스크립트를 다운로드하세요.',
+      heading: '프로젝트에 무료 게임 에셋을 적용하기 전에',
+      steps: [
+        '2D 도트 그래픽, 3D, 오디오, C# 코드 중 필요한 카테고리를 선택해 검색하세요.',
+        '제작자가 명시한 라이선스(상업적 이용, 수정, 출처 표기 여부)를 먼저 확인하세요.',
+        '도트 스튜디오나 BGM/SFX 공방에서 직접 리믹스한 뒤 본 프로젝트에 적용해 보세요.'
+      ],
+      href: '/?view=assets',
+      label: '무료 게임 에셋 창고 열기'
+    },
+    {
+      file: 'playloop-baas.html',
+      title: 'PlayLoop Micro BaaS · 인디게임 클라우드 리더보드 & QA | DevGround',
+      h1: 'PlayLoop Micro BaaS 콘솔 (인디게임 백엔드 SDK)',
+      keywords: 'PlayLoop BaaS, 인디게임 리더보드, Unity C# SDK, Godot 4 SDK, 인디게임 개발, DevGround',
+      desc: '별도 서버 구축 없이 1분 만에 Unity C# 및 Godot 4 인디게임에 글로벌 리더보드와 인게임 QA 버그 리포트를 연동할 수 있는 무료 Micro BaaS 콘솔입니다.',
+      heading: 'PlayLoop BaaS 1분 연동 가이드',
+      steps: [
+        'DevGround 상단의 [PlayLoop BaaS] 콘솔에서 프로젝트 전용 X-API-Key를 발급받으세요.',
+        '자동 생성된 Unity C# 또는 Godot 4 SDK 스크립트를 복사해 게임 프로젝트에 붙여넣으세요.',
+        '점수 제출 API를 호출하면 실시간 글로벌 리더보드 TOP 랭킹과 QA 리포트가 자동 집계됩니다.'
+      ],
+      href: '/',
+      label: 'PlayLoop BaaS 콘솔 열기'
     }
   ];
 
-  const participation = {
-    'indie-game-workshop-platform.html': {
-      heading: '인디게임 공방 플랫폼에서 바로 할 수 있는 일',
-      steps: [
-        '도트 스튜디오, BGM 스튜디오, SFX 합성기로 게임용 픽셀아트와 8비트 사운드를 브라우저에서 바로 제작하세요.',
-        '주간 TOP 3 인디 쇼케이스에 웹 데모를 등록하고 실시간 QA 평가와 피드백을 받아보세요.',
-        'PlayLoop BaaS 콘솔로 Unity C# / Godot 4 클라우드 리더보드를 1분 만에 연동하고 AI 스크립트 코드 감사로 60FPS 최적화를 점검하세요.',
-        '개발일지(DevLog) 시리즈로 마일스톤 진행률을 기록하고 무료 2D·3D·오디오 에셋을 공유하세요.'
-      ],
-      href: '/',
-      label: '인디게임 공방 플랫폼 바로 열기'
-    },
-    'indie-game-community.html': {
-      heading: '첫 개발일지에 무엇을 쓰면 좋을까요?',
-      steps: [
-        '게임을 한 문장으로 소개하고, 지금 플레이할 수 있는 부분을 적으세요.',
-        '직접 찍은 작업 화면을 올리고, 조작감이나 난이도처럼 의견을 받고 싶은 질문 하나를 덧붙이세요.',
-        '팀원이 필요하다면 모집 보드에 엔진, 필요한 역할, 예상 작업량, 연락 방법을 적으세요.'
-      ],
-      href: '/',
-      label: '개발일지와 팀원 모집 보기'
-    },
-    'free-game-assets.html': {
-      heading: '프로젝트에 에셋을 넣기 전에',
-      steps: [
-        '2D, 3D, 오디오, 코드 중 필요한 유형부터 찾아보세요.',
-        '제작자가 명시한 라이선스에서 상업적 사용, 수정, 출처 표기 조건을 확인하세요.',
-        '샘플 씬에서 가져오기와 재생을 테스트한 뒤 본 프로젝트에 적용하세요.'
-      ],
-      href: '/?view=assets',
-      label: '무료 에셋 둘러보기'
-    },
-    'game-devlog-showcase.html': {
-      heading: 'Unity WebGL 데모를 공유하기 전 점검할 것',
-      steps: [
-        'Unity Hub에서 사용 중인 에디터 버전의 Web Build Support 설치를 완료하세요. SIGNAL BLACKOUT은 모듈 설치가 중단돼 기본 WebGL 템플릿이 빠졌고, 같은 버전의 모듈을 다시 설치한 뒤 빌드에 성공했습니다.',
-        '빌드가 끝나면 index.html과 Build 폴더가 함께 있는지 확인하세요. Python이 설치돼 있다면 해당 폴더에서 python -m http.server 8081 --bind 127.0.0.1을 실행해 로컬 테스트를 시작할 수 있습니다.',
-        '브라우저에서 http://127.0.0.1:8081/index.html을 여세요. 404라면 서버가 바라보는 폴더와 파일 이름을 확인하세요. 연결이 거부되면 서버 실행 여부와 포트를 확인하세요.',
-        '개발자 도구의 Network에서 index.html, 로더 JavaScript, .data, .wasm 요청이 성공하는지 확인하세요. .wasm의 Content-Type은 application/wasm이어야 합니다.',
-        '다른 기기에서 HTTPS 주소를 열어 로딩과 조작을 확인한 다음, 쇼케이스에 게임과 데모 주소를 등록하세요.'
-      ],
-      href: '/?view=showcase',
-      label: '게임 쇼케이스 열기'
-    }
-  };
-
-
   for (const p of seoPages) {
-    const entry = participation[p.file];
+    const pageUrl = `${SITE_URL}/${p.file}`;
     const pageHtml = `<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -207,41 +320,126 @@ if (fs.existsSync(htmlPath)) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${p.title}</title>
   <meta name="description" content="${p.desc}" />
+  <meta name="keywords" content="${p.keywords}" />
   <meta name="robots" content="index, follow" />
-  <link rel="canonical" href="https://gamedev-platform-expo-client.vercel.app/${p.file}" />
+  <link rel="canonical" href="${pageUrl}" />
   <meta property="og:type" content="article" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta property="og:site_name" content="DevGround // 도트·인디공방" />
   <meta property="og:title" content="${p.title}" />
   <meta property="og:description" content="${p.desc}" />
-  <meta property="og:url" content="https://gamedev-platform-expo-client.vercel.app/${p.file}" />
-  <meta property="og:image" content="https://gamedev-platform-expo-client.vercel.app/og-banner.png" />
+  <meta property="og:url" content="${pageUrl}" />
+  <meta property="og:image" content="${SITE_URL}/og-banner.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${p.title}" />
+  <meta name="twitter:description" content="${p.desc}" />
+  <meta name="twitter:image" content="${SITE_URL}/og-banner.png" />
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 36px 16px; line-height: 1.7; }
-    .box { max-width: 820px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 18px; padding: 28px; }
-    h1 { color: #38bdf8; font-size: 24px; margin-top: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #090B10; color: #f8fafc; margin: 0; padding: 36px 16px; line-height: 1.7; }
+    .box { max-width: 820px; margin: 0 auto; background: #111420; border: 1.5px solid #2A3047; border-radius: 14px; padding: 28px; }
+    header h1 { color: #00E5FF; font-size: 24px; margin: 0 0 10px; }
+    h2 { color: #FFD166; font-size: 18px; margin-top: 24px; }
     p, li { color: #cbd5e1; font-size: 15px; }
-    nav { margin-top: 20px; font-size: 14px; }
-    nav a { color: #bae6fd; }
-    .btn { display: inline-block; background: #38bdf8; color: #0f172a; padding: 12px 22px; border-radius: 12px; font-weight: 800; text-decoration: none; margin-top: 16px; font-size: 15px; }
+    nav { margin-top: 24px; padding-top: 16px; border-top: 1px solid #2A3047; font-size: 13.5px; line-height: 2; }
+    nav a { color: #7dd3fc; text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    .btn { display: inline-block; background: #00E5FF; color: #090B10; padding: 12px 22px; border-radius: 10px; font-weight: 800; text-decoration: none; margin-top: 16px; font-size: 15px; }
   </style>
 </head>
 <body>
-  <main class="box">
-    <h1>🎮 ${p.h1}</h1>
-    <p>${p.desc}</p>
-    <h2>${entry.heading}</h2>
-    <ol>
-      ${entry.steps.map((step) => `<li>${step}</li>`).join('\n      ')}
-    </ol>
-    <a class="btn" href="${entry.href}">${entry.label} →</a>
+  <article class="box">
+    <header>
+      <h1>🎮 ${p.h1}</h1>
+      <p>${p.desc}</p>
+    </header>
+    <main>
+      <section>
+        <h2>${p.heading}</h2>
+        <ol>
+          ${p.steps.map((step) => `<li>${step}</li>`).join('\n          ')}
+        </ol>
+        <a class="btn" href="${p.href}">${p.label} →</a>
+      </section>
+    </main>
     <nav aria-label="DevGround 둘러보기">
-      ${seoPages.filter((other) => other.file !== p.file).map((other) =>
-        `<a href="/${other.file}">${participation[other.file].label}</a>`
-      ).join(' · ')}
+      ${seoPages
+        .filter((other) => other.file !== p.file)
+        .map((other) => `<a href="/${other.file}">${other.label}</a>`)
+        .join(' · ')}
+      · <a href="/pixel-studio.html">도트 스튜디오</a>
+      · <a href="/bgm-studio.html">8비트 BGM 스튜디오</a>
     </nav>
-  </main>
+  </article>
 </body>
 </html>`;
     fs.writeFileSync(path.join(distDir, p.file), pageHtml, 'utf8');
   }
-  console.log('Generated 3 static SEO landing pages in dist/');
+  console.log(`Generated ${seoPages.length} static SEO landing pages in dist/`);
+
+  // Dynamically generate dist/sitemap.xml (static pages + live DevLogs from API)
+  const staticUrls = [
+    { loc: `${SITE_URL}/`, changefreq: 'daily', priority: '1.0' },
+    ...seoPages.map((p) => ({
+      loc: `${SITE_URL}/${p.file}`,
+      changefreq: 'weekly',
+      priority: p.file === 'indie-game-workshop-platform.html' ? '1.0' : '0.9',
+    })),
+    { loc: `${SITE_URL}/pixel-studio.html`, changefreq: 'weekly', priority: '0.8' },
+    { loc: `${SITE_URL}/bgm-studio.html`, changefreq: 'weekly', priority: '0.7' },
+    { loc: `${SITE_URL}/sfx-studio.html`, changefreq: 'weekly', priority: '0.7' },
+    { loc: `${SITE_URL}/v3-preview.html`, changefreq: 'weekly', priority: '0.7' },
+    { loc: `${SITE_URL}/arcade.html`, changefreq: 'weekly', priority: '0.6' },
+    { loc: `${SITE_URL}/demo-showcase.html`, changefreq: 'weekly', priority: '0.6' },
+    { loc: `${SITE_URL}/dungeon-gen.html`, changefreq: 'weekly', priority: '0.6' },
+    { loc: `${SITE_URL}/particle-lab.html`, changefreq: 'weekly', priority: '0.6' },
+    { loc: `${SITE_URL}/privacy.html`, changefreq: 'monthly', priority: '0.3' },
+  ];
+
+  const liveDevlogs = await fetchJson(`${API_BASE_URL}/devlogs`);
+  const dynamicDevlogUrls = liveDevlogs.slice(0, 50).map((log) => ({
+    loc: `${SITE_URL}/?devlog=${encodeURIComponent(String(log.id))}`,
+    changefreq: 'weekly',
+    priority: '0.7',
+    lastmod: log.created_at ? String(log.created_at).slice(0, 10) : TODAY,
+  }));
+
+  const allUrls = [...staticUrls, ...dynamicDevlogUrls];
+  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${allUrls
+  .map(
+    (u) => `  <url>
+    <loc>${u.loc}</loc>
+    <lastmod>${u.lastmod || TODAY}</lastmod>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`
+  )
+  .join('\n')}
+</urlset>
+`;
+
+  fs.writeFileSync(path.join(distDir, 'sitemap.xml'), sitemapXml, 'utf8');
+  console.log(
+    `Generated dynamic dist/sitemap.xml (${staticUrls.length} static + ${dynamicDevlogUrls.length} dynamic DevLog URLs)`
+  );
+
+  // Sync robots.txt into dist/ with configured SITE_URL
+  const robotsTxt = `User-agent: *
+Allow: /
+
+# Google Search
+User-agent: Googlebot
+Allow: /
+
+# Naver Search Advisor (Yeti)
+User-agent: Yeti
+Allow: /
+
+Sitemap: ${SITE_URL}/sitemap.xml
+`;
+  fs.writeFileSync(path.join(distDir, 'robots.txt'), robotsTxt, 'utf8');
+  console.log('Synced dist/robots.txt with Sitemap URL');
 }
+
+run();
