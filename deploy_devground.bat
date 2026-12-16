@@ -19,7 +19,7 @@ if errorlevel 1 (
 echo [1/3] 변경사항을 커밋하고 main 브랜치에 반영합니다...
 "%GIT_EXE%" checkout main
 "%GIT_EXE%" add -A
-"%GIT_EXE%" commit -m "feat(v3): complete roadmap #6-#9 (StudioEmbedModal, dynamic OG /devlog/:id, /?dev= portfolio, web push)"
+"%GIT_EXE%" commit -m "feat(brand): rebrand platform to IndieDock (인디독) for unique Google/Naver SEO #1 ranking"
 
 echo [2/3] Expo 웹 빌드 및 SEO 메타 태그를 생성·검증합니다...
 cd /d "E:\gamedev-platform\expo-client"

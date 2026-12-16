@@ -930,7 +930,7 @@ public class EnemyFollowOptimized : MonoBehaviour
             setUnreadCount((c) => c + 1);
             setLiveToastNotif(payload.item);
             sendBrowserNotification(
-              'DevGround // 도트·인디공방 알림',
+              'IndieDock (인디독) 실시간 알림',
               payload.item.message || payload.item.title || '새로운 알림이 도착했습니다.',
               payload.item.ref_type === 'devlog' && payload.item.ref_id
                 ? `/?devlog=${encodeURIComponent(String(payload.item.ref_id))}`
@@ -1046,7 +1046,7 @@ public class EnemyFollowOptimized : MonoBehaviour
 
   const handleShare = async () => {
     const shareUrl = 'https://gamedev-platform-expo-client.vercel.app';
-    const shareText = 'DevGround - 인디 게임 개발자들의 개발일지(DevLog) & 무료 에셋 공유 커뮤니티 🎮';
+    const shareText = 'IndieDock (인디독) - 인디 게임 개발자들의 개발일지(DevLog) & 무료 에셋 공유 플랫폼 🎮';
     try {
       if (typeof navigator !== 'undefined' && (navigator as any).share) {
         await (navigator as any).share({
@@ -1084,7 +1084,7 @@ public class EnemyFollowOptimized : MonoBehaviour
             </View>
             <View style={{ flexShrink: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                <Text accessibilityRole="header" aria-level={1} style={styles.wordmark}>DevGround // 도트·인디공방</Text>
+                <Text accessibilityRole="header" aria-level={1} style={styles.wordmark}>IndieDock // 도트·인디공방</Text>
                 <View style={{ backgroundColor: Theme.isDark ? 'rgba(34, 197, 94, 0.14)' : '#DCFCE7', borderWidth: 1, borderColor: Theme.colors.emerald, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: Theme.colors.emerald, fontFamily: 'monospace' }}>
                     ● {serverHealth?.ok ? `ONLINE · ${serverHealth.latencyMs}ms` : '60 FPS'}

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "DevGround - 인디게임 공방",
+    "name": "IndieDock - 인디게임 공방",
     "slug": "devground",
     "scheme": "devground",
     "version": "3.0.0",
@@ -42,8 +42,8 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "name": "인디게임 공방 플랫폼 · DevGround",
-      "shortName": "DevGround",
+      "name": "IndieDock (인디독) · 인디게임 개발 플랫폼",
+      "shortName": "IndieDock",
       "description": "인디 게임을 만들고, 나누고, 플레이하는 창작자 스테이션 — 도트·BGM·SFX 공방, 개발일지(DevLog), PlayLoop BaaS, 무료 게임 에셋",
       "themeColor": "#090B10",
       "backgroundColor": "#090B10",

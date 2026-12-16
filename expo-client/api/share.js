@@ -24,11 +24,11 @@ module.exports = async (req, res) => {
   const id = String((req.query && req.query.id) || '').trim();
   const redirectTarget = id ? `${SITE_URL}/?devlog=${encodeURIComponent(id)}` : `${SITE_URL}/`;
 
-  let title = 'DevGround // 도트·인디공방 · 인디게임 개발일지';
+  let title = 'IndieDock (인디독) · 인디게임 개발일지';
   let description =
-    '인디게임 개발, 도트 그래픽, 무료 게임 에셋, 48H 게임잼, 주간 TOP 3 쇼케이스를 함께 나누는 도트·인디공방 플랫폼.';
+    'IndieDock(인디독) — 인디게임 개발, 도트 그래픽, 무료 게임 에셋, 48H 게임잼, 주간 TOP 3 쇼케이스를 함께 나누는 인디 게임 창작자 스테이션.';
   let image = `${SITE_URL}/og-banner.png`;
-  let author = 'DevGround';
+  let author = 'IndieDock';
 
   if (id) {
     try {
@@ -43,7 +43,7 @@ module.exports = async (req, res) => {
         const data = await apiRes.json();
         if (data && data.title) {
           author = data.author || data.username || 'IndieDev';
-          title = `${data.title} · @${author} | DevGround // 도트·인디공방`;
+          title = `${data.title} · @${author} | IndieDock (인디독)`;
           const plain = String(data.content || '')
             .replace(/[#*`>\n\r]+/g, ' ')
             .replace(/\s+/g, ' ')
@@ -76,7 +76,7 @@ module.exports = async (req, res) => {
   <link rel="canonical" href="${escapeHtml(redirectTarget)}" />
   <meta property="og:type" content="article" />
   <meta property="og:locale" content="ko_KR" />
-  <meta property="og:site_name" content="DevGround // 도트·인디공방" />
+  <meta property="og:site_name" content="IndieDock (인디독)" />
   <meta property="og:title" content="${escapeHtml(title)}" />
   <meta property="og:description" content="${escapeHtml(description)}" />
   <meta property="og:url" content="${escapeHtml(shareUrl)}" />

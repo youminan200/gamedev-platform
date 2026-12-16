@@ -89,10 +89,10 @@ async function run() {
     body { background-color: #090B10; }
   </style>
 ${verificationMeta}
-  <meta name="application-name" content="DevGround // 도트·인디공방" />
-  <meta name="author" content="DevGround // 도트·인디공방" />
-  <meta name="keywords" content="인디게임 개발, 도트 그래픽, 무료 게임 에셋, 게임잼, 인디게임 쇼케이스, 개발일지, DevGround, 도트·인디공방, 인디게임 공방 플랫폼, PlayLoop BaaS, Unity, Unreal Engine, Godot" />
-  <meta name="description" content="DevGround // 도트·인디공방 — 인디게임 개발자를 위한 창작 스테이션. 개발일지(DevLog), 도트 그래픽 스튜디오, 무료 게임 에셋 창고, 48H 게임잼, 인디게임 쇼케이스, PlayLoop BaaS를 설치 없이 무료로 이용하세요." />
+  <meta name="application-name" content="IndieDock (인디독)" />
+  <meta name="author" content="IndieDock (인디독)" />
+  <meta name="keywords" content="IndieDock, 인디독, 인디게임 개발, 도트 그래픽, 무료 게임 에셋, 게임잼, 인디게임 쇼케이스, 개발일지, 도트·인디공방, PlayLoop BaaS, Unity, Unreal Engine, Godot" />
+  <meta name="description" content="IndieDock(인디독) // 도트·인디공방 — 인디게임 개발자를 위한 창작 스테이션. 개발일지(DevLog), 도트 그래픽 스튜디오, 무료 게임 에셋 창고, 48H 게임잼, 인디게임 쇼케이스, PlayLoop BaaS를 설치 없이 무료로 이용하세요." />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
@@ -105,17 +105,17 @@ ${verificationMeta}
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ko_KR" />
-  <meta property="og:site_name" content="DevGround // 도트·인디공방" />
-  <meta property="og:title" content="DevGround // 도트·인디공방 · 인디게임 개발일지 · 무료 에셋 · 쇼케이스" />
-  <meta property="og:description" content="인디게임 개발, 도트 그래픽 공방, 무료 게임 에셋, 48H 게임잼, 주간 TOP 3 인디게임 쇼케이스, PlayLoop BaaS를 한곳에서!" />
+  <meta property="og:site_name" content="IndieDock (인디독)" />
+  <meta property="og:title" content="IndieDock (인디독) · 인디게임 개발 플랫폼 · 개발일지 · 무료 에셋 · 쇼케이스" />
+  <meta property="og:description" content="IndieDock(인디독) — 인디게임 개발, 도트 그래픽 공방, 무료 게임 에셋, 48H 게임잼, 주간 TOP 3 인디게임 쇼케이스, PlayLoop BaaS를 한곳에서!" />
   <meta property="og:url" content="${SITE_URL}/" />
   <meta property="og:image" content="${SITE_URL}/og-banner.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="DevGround // 도트·인디공방 인디게임 개발 플랫폼" />
+  <meta property="og:image:alt" content="IndieDock (인디독) 인디게임 개발 플랫폼" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="DevGround // 도트·인디공방 · 인디게임 개발 플랫폼" />
-  <meta name="twitter:description" content="개발일지, 도트 그래픽 스튜디오, 무료 게임 에셋, 48H 게임잼, 인디게임 쇼케이스, PlayLoop BaaS." />
+  <meta name="twitter:title" content="IndieDock (인디독) · 인디게임 개발 플랫폼" />
+  <meta name="twitter:description" content="IndieDock(인디독) — 개발일지, 도트 그래픽 스튜디오, 무료 게임 에셋, 48H 게임잼, 인디게임 쇼케이스, PlayLoop BaaS." />
   <meta name="twitter:image" content="${SITE_URL}/og-banner.png" />
   <link rel="canonical" href="${SITE_URL}/" />
   <link rel="alternate" type="application/rss+xml" title="DevGround RSS Feed" href="${SITE_URL}/rss.xml" />
@@ -125,11 +125,11 @@ ${verificationMeta}
     "@graph": [
       {
         "@type": "WebSite",
-        "name": "DevGround // 도트·인디공방",
-        "alternateName": ["DevGround", "도트·인디공방", "인디게임 공방 플랫폼", "데브그라운드"],
+        "name": "IndieDock (인디독)",
+        "alternateName": ["IndieDock", "인디독", "인디독 공방", "도트·인디공방", "인디게임 공방 플랫폼", "DevGround"],
         "url": "${SITE_URL}/",
         "inLanguage": "ko",
-        "description": "인디게임 개발, 도트 그래픽 스튜디오, 무료 게임 에셋, 48H 게임잼, 인디게임 쇼케이스, 개발일지(DevLog) 및 PlayLoop BaaS를 제공하는 창작자 플랫폼입니다.",
+        "description": "IndieDock(인디독)은 인디게임 개발, 도트 그래픽 스튜디오, 무료 게임 에셋, 48H 게임잼, 인디게임 쇼케이스, 개발일지(DevLog) 및 PlayLoop BaaS를 제공하는 창작자 플랫폼입니다.",
         "potentialAction": {
           "@type": "SearchAction",
           "target": "${SITE_URL}/?q={search_term_string}",
@@ -138,13 +138,13 @@ ${verificationMeta}
       },
       {
         "@type": "Organization",
-        "name": "DevGround // 도트·인디공방",
+        "name": "IndieDock (인디독)",
         "url": "${SITE_URL}/",
         "logo": "${SITE_URL}/favicon.png"
       },
       {
         "@type": "WebApplication",
-        "name": "DevGround // 도트·인디공방",
+        "name": "IndieDock (인디독)",
         "url": "${SITE_URL}/",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Web, Android, iOS, Windows, macOS",
@@ -182,7 +182,7 @@ ${verificationMeta}
 
   const fallback = `<noscript>
     <header style="max-width:820px;margin:24px auto 0;padding:16px;color:#f8fafc">
-      <h1>DevGround // 도트·인디공방 — 인디게임 개발 &amp; 창작 플랫폼</h1>
+      <h1>IndieDock (인디독) // 도트·인디공방 — 인디게임 개발 &amp; 창작 플랫폼</h1>
       <p>인디게임 개발, 도트 그래픽, 무료 게임 에셋, 48H 게임잼, 인디게임 쇼케이스, 개발일지(DevLog) 및 PlayLoop BaaS를 한곳에서 이용하세요.</p>
     </header>
     <main style="max-width:820px;margin:0 auto 24px;padding:16px;color:#cbd5e1">
@@ -208,7 +208,7 @@ ${verificationMeta}
     html = html.replace(/<html lang="[^"]*">/, '<html lang="ko">');
     html = html.replace(
       /<title>[\s\S]*?<\/title>/,
-      '<title>DevGround // 도트·인디공방 · 인디게임 개발일지 · 무료 게임 에셋</title>'
+      '<title>IndieDock (인디독) · 인디게임 개발 플랫폼 · 개발일지 · 무료 게임 에셋</title>'
     );
     html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, fallback);
     fs.writeFileSync(htmlPath, html, 'utf8');
@@ -219,9 +219,9 @@ ${verificationMeta}
   const seoPages = [
     {
       file: 'indie-game-workshop-platform.html',
-      title: 'DevGround // 도트·인디공방 · 인디게임 개발 공방 플랫폼',
-      h1: 'DevGround // 도트·인디공방 — 인디게임 공방 플랫폼',
-      keywords: '인디게임 개발, 도트 그래픽, 무료 게임 에셋, 게임잼, 인디게임 쇼케이스, 개발일지, DevGround, 도트·인디공방',
+      title: 'IndieDock (인디독) · 인디게임 개발 공방 플랫폼',
+      h1: 'IndieDock (인디독) — 인디게임 개발 & 창작 공방 플랫폼',
+      keywords: 'IndieDock, 인디독, 인디게임 개발, 도트 그래픽, 무료 게임 에셋, 게임잼, 인디게임 쇼케이스, 개발일지, 도트·인디공방',
       desc: '인디게임 개발자와 1인 창작자를 위한 도트·인디공방. 개발일지(DevLog), 도트 그래픽 스튜디오, 48H 게임잼, 주간 쇼케이스, PlayLoop BaaS, 무료 게임 에셋을 한곳에서 이용하세요.',
       heading: 'DevGround // 도트·인디공방 핵심 기능',
       steps: [
