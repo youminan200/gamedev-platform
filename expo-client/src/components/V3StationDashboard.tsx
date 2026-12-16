@@ -1,17 +1,35 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, Linking } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  TextInput,
+  StyleSheet,
+  Platform,
+  Linking,
+  ActivityIndicator,
+} from 'react-native';
 import { Theme, SPACING, RADIUS, TYPOGRAPHY } from '../theme';
+import { ApiClient } from '../api/ApiClient';
+import { DevLog } from '../models/DevLog';
+import {
+  auditGameScript,
+  SAMPLE_UNITY_CODE,
+  SAMPLE_GODOT_CODE,
+} from '../utils/codeAuditor';
 
 const MONO_FONT = TYPOGRAPHY.mono;
 
 export interface V3StationDashboardProps {
   showcases?: any[];
+  logs?: DevLog[];
   windowWidth: number;
   onOpenPlayloopBaas: () => void;
   onOpenPixelStudio: () => void;
   onOpenShowcase: (game: any) => void;
   onOpenErrorWiki: () => void;
   onTagClick: (tag: string) => void;
+  onDevLogClick?: (id: string) => void;
 }
 
 const DEFAULT_TOP3 = [
@@ -47,16 +65,11 @@ const DEFAULT_TOP3 = [
   },
 ];
 
-const REFACTORED_CODE = `// ✨ 자동 리팩토링 추천 코드 (Awake 캐싱 + Time.deltaTime)
-private Rigidbody2D rb;
-private Transform player;
-void Awake() {
-    rb = GetComponent<Rigidbody2D>();
-    player = GameObject.FindWithTag("Player").transform;
-}
-void Update() {
-    transform.position += Vector3.right * (speed * Time.deltaTime);
-}`;
+const FALLBACK_LEADERBOARD = [
+  { id: 'f1', name: 'IndieMaster_KR · Stage 5 Abyss', score: 24500 },
+  { id: 'f2', name: 'PixelRunner · Stage 4 Boss', score: 18200 },
+  { id: 'f3', name: 'DevTester01 · Stage 3 Ruins', score: 12900 },
+];
 
 const webCardShadow = (isDark: boolean) =>
   Platform.OS === 'web'
@@ -70,16 +83,26 @@ const webCardShadow = (isDark: boolean) =>
 
 export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
   showcases = [],
+  logs = [],
   windowWidth,
   onOpenPlayloopBaas,
   onOpenPixelStudio,
   onOpenShowcase,
   onOpenErrorWiki,
   onTagClick,
+  onDevLogClick,
 }) => {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [auditScore, setAuditScore] = useState<number>(45);
-  const [audited, setAudited] = useState<boolean>(false);
+
+  // #5 Live PlayLoop BaaS State
+  const [baasGame, setBaasGame] = useState<any | null>(null);
+  const [baasLeaderboard, setBaasLeaderboard] = useState<any[]>([]);
+  const [baasLoading, setBaasLoading] = useState<boolean>(false);
+  const [baasLiveConnected, setBaasLiveConnected] = useState<boolean>(false);
+
+  // #4 Real Interactive AI Script Code Auditor State
+  const [scriptInput, setScriptInput] = useState<string>(SAMPLE_UNITY_CODE);
+  const [editorExpanded, setEditorExpanded] = useState<boolean>(false);
 
   const isWide = windowWidth >= 860;
   const isDark = Theme.isDark;
@@ -100,6 +123,34 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
     } catch {}
     showToast(msg);
   };
+
+  const loadLiveBaas = async () => {
+    setBaasLoading(true);
+    try {
+      const games = await ApiClient.getBaasGames();
+      if (Array.isArray(games) && games.length > 0) {
+        const target = games[0];
+        setBaasGame(target);
+        const lb = await ApiClient.getBaasGameLeaderboard(target.id);
+        if (Array.isArray(lb) && lb.length > 0) {
+          setBaasLeaderboard(lb.slice(0, 3));
+        } else {
+          setBaasLeaderboard([]);
+        }
+        setBaasLiveConnected(true);
+      }
+    } catch {
+      setBaasLiveConnected(false);
+    } finally {
+      setBaasLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadLiveBaas();
+  }, []);
+
+  const auditResult = useMemo(() => auditGameScript(scriptInput), [scriptInput]);
 
   const top3Games = [0, 1, 2].map((idx) => {
     const live = showcases[idx];
@@ -123,6 +174,38 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
     { label: '🥈 TOP 2', bg: '#22D3EE', color: '#090B10', accentBar: '#22D3EE' },
     { label: '🥉 TOP 3', bg: '#FB923C', color: '#090B10', accentBar: '#FB923C' },
   ];
+
+  // Live PlayLoop display values
+  const liveGameName = baasGame?.title || 'Shadow Dungeon';
+  const liveApiKey = baasGame?.api_key || baasGame?.apiKey || 'pl_live_shadow_dungeon_demo_key_2026';
+  const displayLeaderboard =
+    baasLeaderboard.length > 0
+      ? baasLeaderboard.map((row: any, idx: number) => ({
+          id: String(row.id || idx),
+          name: `${row.player_name || row.playerName || 'Player'}${row.stage ? ` · ${row.stage}` : ''}`,
+          score: Number(row.score || 0),
+        }))
+      : FALLBACK_LEADERBOARD;
+
+  // Live Featured DevLog / Series Card (#5)
+  const featuredLog: DevLog | null = logs && logs.length > 0 ? logs[0] : null;
+  const featuredTitle =
+    featuredLog?.title || '[개발일지 #4] 핵심 보스전 페이즈 패턴 구현 및 8비트 칩튠 사운드 적용기';
+  const featuredDesc =
+    featuredLog?.content
+      ? featuredLog.content.replace(/\s+/g, ' ').trim().slice(0, 160) +
+        (featuredLog.content.length > 160 ? '...' : '')
+      : '오늘 업데이트로 보스 2페이즈 레이저 난사 패턴을 추가하고 코요테 타임(Coyote Time) 점프 보정을 적용했습니다. 오브젝트 풀링을 적용해 가비지 컬렉터 렉 없이 저사양 기기에서도 안정적인 60FPS를 방어합니다.';
+  const featuredSeriesLabel = featuredLog
+    ? `📚 LIVE DEVLOG · @${featuredLog.author}`
+    : '📚 SERIES · 섀도우 던전 개발기';
+  const featuredTags: string[] =
+    featuredLog && Array.isArray(featuredLog.tags) && featuredLog.tags.length > 0
+      ? featuredLog.tags.slice(0, 4)
+      : ['Unity', 'C#', '데모버전', '쇼케이스'];
+  const milestonePct = featuredLog
+    ? Math.min(95, Math.max(35, 50 + (Number(featuredLog.likes || 0) * 5)))
+    : 80;
 
   return (
     <View style={styles.wrapper}>
@@ -150,7 +233,9 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
             🏆 금주의 인기 쇼케이스 TOP 3
           </Text>
           <View style={[styles.sectionPill, { backgroundColor: c.pillBg, borderColor: c.border }]}>
-            <Text style={[styles.sectionPillText, { color: c.gold }]}>WEEKLY PLAYTEST</Text>
+            <Text style={[styles.sectionPillText, { color: c.gold }]}>
+              {showcases.length > 0 ? `LIVE ${showcases.length} GAMES` : 'WEEKLY PLAYTEST'}
+            </Text>
           </View>
         </View>
 
@@ -193,7 +278,7 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
                       accessibilityRole="button"
                       accessibilityLabel={`${game.title} 게임 열기 및 QA`}
                       activeOpacity={0.85}
-                      style={[styles.btn, styles.btnPrimary, { backgroundColor: c.accent, flex: 1 }]}
+                      style={[styles.btn, { backgroundColor: c.accent, flex: 1 }]}
                       onPress={() => {
                         onOpenShowcase(game);
                         showToast(`🕹️ [${game.title}] 실시간 QA 평가 패널이 열렸습니다`);
@@ -226,7 +311,7 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
         </View>
       </View>
 
-      {/* 2. Split: PlayLoop BaaS + AI Script Reviewer */}
+      {/* 2. Split: PlayLoop BaaS (LIVE DB) + AI Script Code Auditor (Interactive) */}
       <View style={[styles.splitGrid, { flexDirection: isWide ? 'row' : 'column' }]}>
         {/* MOD_34: PlayLoop BaaS Console */}
         <View
@@ -244,8 +329,24 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
             >
               ☁️ PLAYLOOP MICRO BAAS
             </Text>
-            <View style={[styles.statusBadge, { backgroundColor: c.accentSoft, borderColor: c.accent }]}>
-              <Text style={[styles.statusBadgeText, { color: c.accent }]}>● LIVE API</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="PlayLoop 리더보드 새로고침"
+                onPress={loadLiveBaas}
+                style={[styles.btnXs, { borderColor: c.border, backgroundColor: c.cardBg }]}
+              >
+                {baasLoading ? (
+                  <ActivityIndicator size="small" color={c.accent} />
+                ) : (
+                  <Text style={[styles.btnXsText, { color: c.text }]}>↻</Text>
+                )}
+              </TouchableOpacity>
+              <View style={[styles.statusBadge, { backgroundColor: c.accentSoft, borderColor: c.accent }]}>
+                <Text style={[styles.statusBadgeText, { color: c.accent }]}>
+                  {baasLiveConnected ? '● LIVE DB' : '● DEMO API'}
+                </Text>
+              </View>
             </View>
           </View>
           <Text style={[styles.panelSubtitle, { color: c.textLight }]}>
@@ -254,9 +355,9 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
 
           <View style={[styles.apiKeyBox, { backgroundColor: c.insetBg, borderColor: c.accent }]}>
             <View style={{ flex: 1, marginRight: SPACING.sm }}>
-              <Text style={[styles.apiKeyLabel, { color: c.gold }]}>X-API-Key · Shadow Dungeon</Text>
+              <Text style={[styles.apiKeyLabel, { color: c.gold }]}>X-API-Key · {liveGameName}</Text>
               <Text style={[styles.apiKeyText, { color: c.accent }]} numberOfLines={1}>
-                pl_live_shadow_dungeon_demo_key_2026
+                {liveApiKey}
               </Text>
             </View>
             <TouchableOpacity
@@ -264,32 +365,37 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
               accessibilityLabel="API Key 복사"
               activeOpacity={0.85}
               style={[styles.btnSm, { backgroundColor: c.accent }]}
-              onPress={() => copyText('pl_live_shadow_dungeon_demo_key_2026', 'API Key 복사 완료!')}
+              onPress={() => copyText(liveApiKey, 'API Key 복사 완료!')}
             >
               <Text style={styles.btnPrimaryText}>복사</Text>
             </TouchableOpacity>
           </View>
 
           <View style={{ gap: SPACING.sm }}>
-            <Text style={[styles.subLabel, { color: c.textLight }]}>실시간 글로벌 리더보드 TOP 3</Text>
-            {[
-              { rank: '#1', rankColor: '#FFD166', name: 'IndieMaster_KR · Stage 5 Abyss', pts: '24,500 PTS' },
-              { rank: '#2', rankColor: '#CBD5E1', name: 'PixelRunner · Stage 4 Boss', pts: '18,200 PTS' },
-              { rank: '#3', rankColor: '#FB923C', name: 'DevTester01 · Stage 3 Ruins', pts: '12,900 PTS' },
-            ].map((row) => (
-              <View
-                key={row.rank}
-                style={[styles.listItem, { backgroundColor: c.cardBg, borderColor: c.borderSubtle }]}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                  <Text style={[styles.listItemRank, { color: row.rankColor }]}>{row.rank}</Text>
-                  <Text style={[styles.listItemName, { color: c.text }]} numberOfLines={1}>
-                    {row.name}
+            <Text style={[styles.subLabel, { color: c.textLight }]}>
+              실시간 글로벌 리더보드 TOP 3 {baasLiveConnected && baasLeaderboard.length > 0 ? '(실서버 DB)' : ''}
+            </Text>
+            {displayLeaderboard.map((row, idx) => {
+              const rankColors = ['#FFD166', '#CBD5E1', '#FB923C'];
+              return (
+                <View
+                  key={row.id}
+                  style={[styles.listItem, { backgroundColor: c.cardBg, borderColor: c.borderSubtle }]}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                    <Text style={[styles.listItemRank, { color: rankColors[idx] || c.textLight }]}>
+                      #{idx + 1}
+                    </Text>
+                    <Text style={[styles.listItemName, { color: c.text }]} numberOfLines={1}>
+                      {row.name}
+                    </Text>
+                  </View>
+                  <Text style={[styles.listItemPts, { color: c.accent }]}>
+                    {row.score.toLocaleString()} PTS
                   </Text>
                 </View>
-                <Text style={[styles.listItemPts, { color: c.accent }]}>{row.pts}</Text>
-              </View>
-            ))}
+              );
+            })}
           </View>
 
           <TouchableOpacity
@@ -304,7 +410,7 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* MOD_03: AI Code Reviewer */}
+        {/* MOD_03: Real Interactive AI Script Code Auditor (#4) */}
         <View
           style={[
             styles.panel,
@@ -322,81 +428,157 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
             </Text>
             <View style={[styles.statusBadge, { backgroundColor: c.violetSoft, borderColor: c.violet }]}>
               <Text style={[styles.statusBadgeText, { color: isDark ? '#E9D5FF' : c.violet }]}>
-                STATIC REVIEW
+                {auditResult.engine}
               </Text>
             </View>
           </View>
           <Text style={[styles.panelSubtitle, { color: c.textLight }]}>
-            C# / GDScript의 Update() 내 무거운 호출 및 GC Alloc 렉을 1초 만에 진단하고 리팩토링합니다
+            Unity C# / Godot GDScript 코드를 붙여넣으면 Update() 병목·GC Alloc·Unity 6 API를 실시간 채점합니다
           </Text>
 
-          <View style={[styles.scoreBar, { backgroundColor: c.insetBg, borderColor: c.border }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
-              <Text style={[styles.scoreText, { color: auditScore >= 90 ? c.emerald : c.gold }]}>
-                {auditScore >= 90 ? '✅' : '📊'} 최적화 점수: {auditScore} / 100점
+          {/* Preset & Editor Toggle Bar */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm }}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => {
+                setScriptInput(SAMPLE_UNITY_CODE);
+                showToast('Unity C# 샘플 로드 완료');
+              }}
+              style={[styles.btnXs, { borderColor: c.border, backgroundColor: c.cardBg }]}
+            >
+              <Text style={[styles.btnXsText, { color: c.text }]}>Unity C# 샘플</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => {
+                setScriptInput(SAMPLE_GODOT_CODE);
+                showToast('Godot 4 샘플 로드 완료');
+              }}
+              style={[styles.btnXs, { borderColor: c.border, backgroundColor: c.cardBg }]}
+            >
+              <Text style={[styles.btnXsText, { color: c.text }]}>Godot 4 샘플</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => setEditorExpanded((v) => !v)}
+              style={[styles.btnXs, { borderColor: c.accent, backgroundColor: c.accentSoft }]}
+            >
+              <Text style={[styles.btnXsText, { color: c.accent }]}>
+                {editorExpanded ? '▲ 입력창 접기' : '✏️ 내 코드 직접 검사'}
               </Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-              <TouchableOpacity
-                accessibilityRole="button"
-                activeOpacity={0.85}
-                style={[styles.btnXs, { borderColor: c.border, backgroundColor: c.cardBg }]}
-                onPress={() => {
-                  const next = audited ? 45 : 96;
-                  setAuditScore(next);
-                  setAudited(!audited);
-                  showToast(next >= 90 ? '리팩토링 적용 기준 96점 달성!' : '원본 스크립트 정적 검사 완료');
-                }}
-              >
-                <Text style={[styles.btnXsText, { color: c.text }]}>재검사</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                activeOpacity={0.85}
-                style={[styles.btnXs, { borderColor: c.violet, backgroundColor: c.violetSoft }]}
-                onPress={onOpenErrorWiki}
-              >
-                <Text style={[styles.btnXsText, { color: isDark ? '#E9D5FF' : c.violet }]}>에러 진단</Text>
-              </TouchableOpacity>
-            </View>
+            </TouchableOpacity>
           </View>
 
+          {editorExpanded && (
+            <TextInput
+              multiline
+              value={scriptInput}
+              onChangeText={setScriptInput}
+              placeholder="여기에 Unity C# 또는 Godot GDScript 코드를 붙여넣으세요..."
+              placeholderTextColor={c.textLight}
+              style={[
+                styles.codeInput,
+                { backgroundColor: c.insetBg, borderColor: c.accent, color: c.text },
+              ]}
+            />
+          )}
+
+          {/* Live Score & Grade Bar */}
+          <View style={[styles.scoreBar, { backgroundColor: c.insetBg, borderColor: c.border }]}>
+            <Text
+              style={[
+                styles.scoreText,
+                {
+                  color:
+                    auditResult.score >= 85
+                      ? c.emerald
+                      : auditResult.score >= 60
+                        ? c.gold
+                        : c.error,
+                },
+              ]}
+            >
+              {auditResult.score >= 85 ? '✅' : '📊'} 최적화 점수: {auditResult.score} / 100점 ({auditResult.grade}등급)
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              activeOpacity={0.85}
+              style={[styles.btnXs, { borderColor: c.violet, backgroundColor: c.violetSoft }]}
+              onPress={onOpenErrorWiki}
+            >
+              <Text style={[styles.btnXsText, { color: isDark ? '#E9D5FF' : c.violet }]}>에러 위키</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Dynamic Findings */}
           <View style={{ gap: SPACING.sm }}>
-            <View style={[styles.critLine, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#FEF2F2' }]}>
-              <Text style={[styles.critText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}>
-                <Text style={{ fontWeight: '900' }}>[CRITICAL]</Text> Update() 내 GameObject.Find("Player") 호출
-              </Text>
-            </View>
-            <View style={[styles.critLine, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#FEF2F2' }]}>
-              <Text style={[styles.critText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}>
-                <Text style={{ fontWeight: '900' }}>[CRITICAL]</Text> Update() 내 GetComponent&lt;Rigidbody2D&gt;() 반복 호출
-              </Text>
-            </View>
-            <View style={[styles.warnLine, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FFFBEB' }]}>
-              <Text style={[styles.warnText, { color: isDark ? '#FDE68A' : '#B45309' }]}>
-                <Text style={{ fontWeight: '900' }}>[WARNING]</Text> 이동 수식에 Time.deltaTime 누락 (주사율 의존)
-              </Text>
-            </View>
+            {auditResult.findings.slice(0, 3).map((item) => {
+              const isCrit = item.severity === 'CRITICAL';
+              const isWarn = item.severity === 'WARNING';
+              return (
+                <View
+                  key={item.id}
+                  style={[
+                    styles.findingLine,
+                    {
+                      borderLeftColor: isCrit ? '#EF4444' : isWarn ? '#F59E0B' : '#10B981',
+                      backgroundColor: isCrit
+                        ? isDark
+                          ? 'rgba(239, 68, 68, 0.08)'
+                          : '#FEF2F2'
+                        : isWarn
+                          ? isDark
+                            ? 'rgba(245, 158, 11, 0.08)'
+                            : '#FFFBEB'
+                          : isDark
+                            ? 'rgba(16, 185, 129, 0.08)'
+                            : '#ECFDF5',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.findingText,
+                      {
+                        color: isCrit
+                          ? isDark
+                            ? '#FCA5A5'
+                            : '#B91C1C'
+                          : isWarn
+                            ? isDark
+                              ? '#FDE68A'
+                              : '#B45309'
+                            : isDark
+                              ? '#6EE7B7'
+                              : '#047857',
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontWeight: '900' }}>[{item.severity}]</Text> {item.title}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
 
           <View style={[styles.codePreview, { backgroundColor: c.insetBg, borderColor: c.border }]}>
             <Text style={[styles.codePreviewText, { color: isDark ? '#67E8F9' : '#0369A1' }]}>
-              {REFACTORED_CODE}
+              {auditResult.refactoredCode}
             </Text>
           </View>
 
           <TouchableOpacity
             accessibilityRole="button"
             activeOpacity={0.85}
-            style={[styles.btn, styles.btnPrimary, { backgroundColor: c.accent }]}
-            onPress={() => copyText(REFACTORED_CODE, '리팩토링 최적화 코드 복사 완료!')}
+            style={[styles.btn, { backgroundColor: c.accent }]}
+            onPress={() => copyText(auditResult.refactoredCode, '리팩토링 최적화 코드 복사 완료!')}
           >
             <Text style={styles.btnPrimaryText}>📋 60FPS 방어 리팩토링 코드 복사</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* 3. DevLog Series & Milestone Progress */}
+      {/* 3. Live DevLog Series & Milestone Progress (#5) */}
       <View
         style={[
           styles.interactiveBox,
@@ -407,36 +589,47 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
         <View style={styles.seriesHeaderRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' }}>
             <View style={[styles.seriesBadge, { backgroundColor: c.violet }]}>
-              <Text style={styles.seriesBadgeText}>📚 SERIES · 섀도우 던전 개발기</Text>
+              <Text style={styles.seriesBadgeText}>{featuredSeriesLabel}</Text>
             </View>
             <Text style={[styles.milestoneText, { color: c.gold }]}>
-              마일스톤 달성률 80% (출시 임박)
+              마일스톤 달성률 {milestonePct}% {featuredLog ? `· ❤️ ${featuredLog.likes || 0}` : '(출시 임박)'}
             </Text>
           </View>
-          <TouchableOpacity
-            accessibilityRole="button"
-            activeOpacity={0.85}
-            style={[styles.btnSm, { backgroundColor: '#FFD166', paddingHorizontal: SPACING.md }]}
-            onPress={onOpenPixelStudio}
-          >
-            <Text style={styles.btnPrimaryText}>🎨 도트 스튜디오에서 리믹스</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap' }}>
+            {featuredLog && onDevLogClick ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                activeOpacity={0.85}
+                style={[styles.btnSm, { backgroundColor: c.accent, paddingHorizontal: SPACING.md }]}
+                onPress={() => onDevLogClick(String(featuredLog.id))}
+              >
+                <Text style={styles.btnPrimaryText}>개발일지 보기 →</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              accessibilityRole="button"
+              activeOpacity={0.85}
+              style={[styles.btnSm, { backgroundColor: '#FFD166', paddingHorizontal: SPACING.md }]}
+              onPress={onOpenPixelStudio}
+            >
+              <Text style={styles.btnPrimaryText}>🎨 도트 스튜디오에서 리믹스</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={[styles.progressBar, { backgroundColor: c.pillBg }]}>
-          <View style={[styles.progressFill, { backgroundColor: c.accent }]} />
+          <View style={[styles.progressFill, { width: `${milestonePct}%`, backgroundColor: c.accent }]} />
         </View>
 
-        <Text style={[styles.seriesTitle, { color: c.text }]}>
-          [개발일지 #4] 핵심 보스전 페이즈 패턴 구현 및 8비트 칩튠 사운드 적용기
+        <Text style={[styles.seriesTitle, { color: c.text }]} numberOfLines={2}>
+          {featuredTitle}
         </Text>
-        <Text style={[styles.seriesDesc, { color: c.textLight }]}>
-          오늘 업데이트로 보스 2페이즈 레이저 난사 패턴을 추가하고 코요테 타임(Coyote Time) 점프 보정을 적용했습니다.
-          오브젝트 풀링을 적용해 가비지 컬렉터 렉 없이 저사양 기기에서도 안정적인 60FPS를 방어합니다.
+        <Text style={[styles.seriesDesc, { color: c.textLight }]} numberOfLines={3}>
+          {featuredDesc}
         </Text>
 
         <View style={styles.tagRow}>
-          {['Unity', 'C#', '데모버전', '쇼케이스'].map((tag) => (
+          {featuredTags.map((tag) => (
             <TouchableOpacity
               key={tag}
               accessibilityRole="button"
@@ -654,6 +847,16 @@ const styles = StyleSheet.create({
     fontFamily: MONO_FONT,
     fontSize: 13,
   },
+  codeInput: {
+    borderWidth: 1.5,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    fontFamily: MONO_FONT,
+    fontSize: 12.5,
+    lineHeight: 19,
+    minHeight: 110,
+    textAlignVertical: 'top',
+  },
   scoreBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -670,25 +873,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontFamily: MONO_FONT,
   },
-  critLine: {
+  findingLine: {
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderLeftWidth: 3,
-    borderLeftColor: '#EF4444',
     borderRadius: RADIUS.sm,
   },
-  critText: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  warnLine: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderLeftWidth: 3,
-    borderLeftColor: '#F59E0B',
-    borderRadius: RADIUS.sm,
-  },
-  warnText: {
+  findingText: {
     fontSize: 13,
     lineHeight: 19,
   },
@@ -737,7 +928,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progressFill: {
-    width: '80%',
     height: '100%',
     borderRadius: RADIUS.pill,
   },
@@ -769,7 +959,6 @@ const styles = StyleSheet.create({
     fontFamily: MONO_FONT,
     fontWeight: '700',
   },
-  // Minimum 44px touch targets (UI/UX Pro Max accessibility standard)
   btn: {
     minHeight: 44,
     paddingHorizontal: SPACING.lg,
@@ -800,7 +989,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: MONO_FONT,
   },
-  btnPrimary: {},
   btnPrimaryText: {
     color: '#090B10',
     fontWeight: '800',

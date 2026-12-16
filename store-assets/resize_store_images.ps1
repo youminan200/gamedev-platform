@@ -58,19 +58,22 @@ function Resize-Exact {
 $outDir = "E:\gamedev-platform\store-assets"
 $brainDir = "C:\Users\youmi\.gemini\antigravity\brain\88297126-1625-41a1-9f32-ec297c1068b7"
 
-# 1. 대표 아이콘 (512x512 PNG)
+# 1. 대표 아이콘 (512x512 PNG — 갤럭시 스토어 / 원스토어 / 구글 플레이 공용)
 $iconSrc = "$brainDir\.user_uploaded\media_1797275659287_aaed341d.jpg"
 if (!(Test-Path $iconSrc)) { $iconSrc = "E:\gamedev-platform\expo-client\assets\icon.png" }
 Resize-Exact -Src $iconSrc -Dst "$outDir\1_icon_512x512.png" -W 512 -H 512 -Fmt "png"
 
-# 2. 원스토어 그래픽 이미지 (1024x578 JPG)
+# 2A. 갤럭시 스토어 커버 이미지 & 구글 플레이 그래픽 (1024x500 JPG)
+Resize-Exact -Src "$brainDir\store_banner_1797275716944.jpg" -Dst "$outDir\2_galaxy_cover_1024x500.jpg" -W 1024 -H 500 -Fmt "jpg"
+
+# 2B. 원스토어 그래픽 이미지 (1024x578 JPG)
 Resize-Exact -Src "$brainDir\store_banner_1797275716944.jpg" -Dst "$outDir\2_graphic_1024x578.jpg" -W 1024 -H 578 -Fmt "jpg"
 
-# 3. 스크린샷 1 (720x1280, 9:16, 1300px 이하, 1MB 이하)
+# 3~6. 앱 스크린샷 4장 (720x1280, 9:16 — 갤럭시 스토어 4장 권장 규격 완벽 충족!)
 Resize-Exact -Src "$brainDir\screenshot_1_showcase_1797275727493.jpg" -Dst "$outDir\3_screenshot1_720x1280.jpg" -W 720 -H 1280 -Fmt "jpg"
-
-# 4. 스크린샷 2 (720x1280, 9:16, 1300px 이하, 1MB 이하)
 Resize-Exact -Src "$brainDir\screenshot_2_tools_1797275727206.jpg" -Dst "$outDir\4_screenshot2_720x1280.jpg" -W 720 -H 1280 -Fmt "jpg"
+Resize-Exact -Src "$brainDir\devground_gamejam_screenshot_v2_1797402050587.jpg" -Dst "$outDir\5_screenshot3_720x1280.jpg" -W 720 -H 1280 -Fmt "jpg"
+Resize-Exact -Src "$brainDir\devground_pixel_workshop_store_screenshot_1797402023921.jpg" -Dst "$outDir\6_screenshot4_720x1280.jpg" -W 720 -H 1280 -Fmt "jpg"
 
 Write-Host ""
-Write-Host "ALL DONE! Ready to upload to ONE Store & Galaxy Store!"
+Write-Host "ALL DONE! Galaxy Store (512x512, 1024x500, 4 screenshots) ready!"

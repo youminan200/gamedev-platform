@@ -1585,6 +1585,7 @@ public class EnemyFollowOptimized : MonoBehaviour
           <PwaInstallBanner />
           <V3StationDashboard
             showcases={showcases}
+            logs={sortedLogs}
             windowWidth={windowWidth}
             onOpenPlayloopBaas={() => setPlayloopBaasOpen(true)}
             onOpenPixelStudio={() => {
@@ -1600,6 +1601,7 @@ public class EnemyFollowOptimized : MonoBehaviour
             }}
             onOpenErrorWiki={() => setErrorWikiOpen(true)}
             onTagClick={(tag) => handleTagClick(tag)}
+            onDevLogClick={onDevLogClick}
           />
           <View style={styles.jamFeature}>
             <View style={{ flexGrow: 1 }}>
