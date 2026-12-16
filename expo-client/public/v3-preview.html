@@ -7,16 +7,19 @@
   <style>
     :root {
       --bg: #090B10;
-      --surface: #111420;
-      --card-bg: #161A29;
-      --border: #2A3047;
-      --cyan: #00E5FF;
+      --surface: #111521;
+      --card-bg: #161C2C;
+      --border: #263047;
+      --border-subtle: #1C2436;
+      --cyan: #22D3EE;
       --gold: #FFD166;
-      --pink: #FF4D6D;
+      --pink: #FB7185;
       --purple: #A855F7;
-      --green: #10B981;
+      --green: #34D399;
       --text: #F8FAFC;
-      --text-muted: #94A3B8;
+      --text-muted: #A8B5C9;
+      --radius-md: 10px;
+      --radius-lg: 14px;
     }
     * {
       box-sizing: border-box;
@@ -74,15 +77,21 @@
     .btn {
       cursor: pointer;
       border: none;
-      padding: 8px 14px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 12.5px;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      font-weight: 800;
+      font-size: 13.5px;
       font-family: monospace;
-      transition: all 0.2s ease;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
     }
     .btn-cyan {
       background-color: var(--cyan);
@@ -145,16 +154,19 @@
     }
     .showcase-card {
       background-color: var(--surface);
-      border: 1.5px solid var(--border);
-      border-radius: 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
       overflow: hidden;
       display: flex;
       flex-direction: column;
       position: relative;
-      transition: border-color 0.2s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+      transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
     }
     .showcase-card:hover {
-      border-color: var(--gold);
+      border-color: var(--cyan);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
     }
     .badge-rank {
       position: absolute;

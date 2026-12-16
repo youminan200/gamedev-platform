@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Linking } from 'react-native';
+import { Theme, SPACING, RADIUS, TYPOGRAPHY } from '../theme';
 
-const MONO_FONT = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+const MONO_FONT = TYPOGRAPHY.mono;
 
 export interface V3StationDashboardProps {
   showcases?: any[];
@@ -57,6 +58,16 @@ void Update() {
     transform.position += Vector3.right * (speed * Time.deltaTime);
 }`;
 
+const webCardShadow = (isDark: boolean) =>
+  Platform.OS === 'web'
+    ? ({
+        boxShadow: isDark
+          ? '0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.04)'
+          : '0 4px 16px rgba(15, 23, 42, 0.06)',
+        transition: 'transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease',
+      } as any)
+    : {};
+
 export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
   showcases = [],
   windowWidth,
@@ -71,12 +82,14 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
   const [audited, setAudited] = useState<boolean>(false);
 
   const isWide = windowWidth >= 860;
+  const isDark = Theme.isDark;
+  const c = Theme.colors;
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? null : prev));
-    }, 2400);
+    }, 2600);
   };
 
   const copyText = async (text: string, msg: string) => {
@@ -106,55 +119,93 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
   });
 
   const rankBadges = [
-    { label: '🥇 TOP 1', bg: '#FFD166', color: '#090B10' },
-    { label: '🥈 TOP 2', bg: '#00E5FF', color: '#090B10' },
-    { label: '🥉 TOP 3', bg: '#F97316', color: '#FFFFFF' },
+    { label: '🥇 TOP 1', bg: '#FFD166', color: '#090B10', accentBar: '#FFD166' },
+    { label: '🥈 TOP 2', bg: '#22D3EE', color: '#090B10', accentBar: '#22D3EE' },
+    { label: '🥉 TOP 3', bg: '#FB923C', color: '#090B10', accentBar: '#FB923C' },
   ];
 
   return (
     <View style={styles.wrapper}>
       {toastMsg ? (
-        <View style={styles.toastBanner}>
-          <Text style={styles.toastText}>✅ {toastMsg}</Text>
+        <View
+          accessibilityRole="alert"
+          style={[
+            styles.toastBanner,
+            { backgroundColor: c.emerald },
+            Platform.OS === 'web' && ({ boxShadow: '0 8px 24px rgba(16, 185, 129, 0.35)' } as any),
+          ]}
+        >
+          <Text style={styles.toastText}>✓ {toastMsg}</Text>
         </View>
       ) : null}
 
       {/* 1. 주간 TOP 3 인디 쇼케이스 */}
       <View style={styles.sectionBlock}>
-        <Text accessibilityRole="header" aria-level={2} style={[styles.sectionTitle, { color: '#FFD166' }]}>
-          🏆 금주의 인기 쇼케이스 TOP 3 (Weekly Playtest Ranking)
-        </Text>
+        <View style={styles.sectionHeaderRow}>
+          <Text
+            accessibilityRole="header"
+            aria-level={2}
+            style={[styles.sectionTitle, { color: c.text }]}
+          >
+            🏆 금주의 인기 쇼케이스 TOP 3
+          </Text>
+          <View style={[styles.sectionPill, { backgroundColor: c.pillBg, borderColor: c.border }]}>
+            <Text style={[styles.sectionPillText, { color: c.gold }]}>WEEKLY PLAYTEST</Text>
+          </View>
+        </View>
+
         <View style={[styles.showcaseGrid, { flexDirection: isWide ? 'row' : 'column' }]}>
           {top3Games.map((game, idx) => {
             const badge = rankBadges[idx];
             return (
-              <View key={String(game.id || idx)} style={styles.showcaseCard}>
+              <View
+                key={String(game.id || idx)}
+                style={[
+                  styles.showcaseCard,
+                  { backgroundColor: c.surface, borderColor: c.border },
+                  webCardShadow(isDark),
+                ]}
+              >
+                <View style={[styles.topAccentBar, { backgroundColor: badge.accentBar }]} />
                 <View style={[styles.badgeRank, { backgroundColor: badge.bg }]}>
                   <Text style={[styles.badgeRankText, { color: badge.color }]}>{badge.label}</Text>
                 </View>
-                <View style={styles.cardThumb}>
+                <View
+                  style={[
+                    styles.cardThumb,
+                    { backgroundColor: isDark ? '#161C2E' : '#E2E8F0', borderBottomColor: c.borderSubtle },
+                  ]}
+                >
                   <Text style={styles.cardThumbEmoji}>{game.emoji || '🎮'}</Text>
                 </View>
                 <View style={styles.cardBody}>
-                  <Text style={styles.cardTitle} numberOfLines={1}>{game.title}</Text>
-                  <Text style={styles.cardMeta} numberOfLines={1}>
-                    by @{game.author} • {game.engine} • {game.plays}
+                  <Text style={[styles.cardTitle, { color: c.text }]} numberOfLines={1}>
+                    {game.title}
                   </Text>
-                  <Text style={styles.cardDesc} numberOfLines={2}>{game.description}</Text>
+                  <Text style={[styles.cardMeta, { color: c.textLight }]} numberOfLines={1}>
+                    @{game.author} · {game.engine} · {game.plays}
+                  </Text>
+                  <Text style={[styles.cardDesc, { color: c.textLight }]} numberOfLines={2}>
+                    {game.description}
+                  </Text>
                   <View style={styles.cardActions}>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      style={[styles.btn, styles.btnCyan, { flex: 1 }]}
+                      accessibilityLabel={`${game.title} 게임 열기 및 QA`}
+                      activeOpacity={0.85}
+                      style={[styles.btn, styles.btnPrimary, { backgroundColor: c.accent, flex: 1 }]}
                       onPress={() => {
                         onOpenShowcase(game);
-                        showToast(`🕹️ [${game.title}] 실시간 QA 평가 패널이 열렸습니다!`);
+                        showToast(`🕹️ [${game.title}] 실시간 QA 평가 패널이 열렸습니다`);
                       }}
                     >
-                      <Text style={styles.btnCyanText}>게임 열기 & QA</Text>
+                      <Text style={styles.btnPrimaryText}>게임 열기 & QA</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      style={[styles.btn, styles.btnOutline]}
+                      accessibilityLabel={`${game.title} 외부 홈페이지 열기`}
+                      activeOpacity={0.85}
+                      style={[styles.btn, styles.btnOutline, { borderColor: c.border, backgroundColor: c.cardBg }]}
                       onPress={() => {
                         const target = game.demo_url || 'https://gamedev-platform-expo-client.vercel.app/';
                         if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -165,7 +216,7 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
                         showToast('🔗 게임 페이지 새 창 열림');
                       }}
                     >
-                      <Text style={styles.btnOutlineText}>홈 ↗</Text>
+                      <Text style={[styles.btnOutlineText, { color: c.text }]}>홈 ↗</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -178,83 +229,118 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
       {/* 2. Split: PlayLoop BaaS + AI Script Reviewer */}
       <View style={[styles.splitGrid, { flexDirection: isWide ? 'row' : 'column' }]}>
         {/* MOD_34: PlayLoop BaaS Console */}
-        <View style={styles.panel}>
-          <View style={styles.panelHeader}>
-            <Text accessibilityRole="header" aria-level={2} style={[styles.panelHeaderTitle, { color: '#00E5FF' }]}>
-              ☁️ MOD_34 // PLAYLOOP_MICRO_BAAS_CONSOLE
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: c.surface, borderColor: c.border },
+            webCardShadow(isDark),
+          ]}
+        >
+          <View style={[styles.panelHeader, { borderBottomColor: c.borderSubtle }]}>
+            <Text
+              accessibilityRole="header"
+              aria-level={2}
+              style={[styles.panelHeaderTitle, { color: c.accent }]}
+            >
+              ☁️ PLAYLOOP MICRO BAAS
             </Text>
-            <View style={styles.liveBadge}>
-              <Text style={styles.liveBadgeText}>LIVE API</Text>
+            <View style={[styles.statusBadge, { backgroundColor: c.accentSoft, borderColor: c.accent }]}>
+              <Text style={[styles.statusBadgeText, { color: c.accent }]}>● LIVE API</Text>
             </View>
           </View>
-          <Text style={styles.panelSubtitle}>
-            인디 게임을 위한 1분 연동 클라우드 리더보드 & 인게임 QA 버그 리포트 수집
+          <Text style={[styles.panelSubtitle, { color: c.textLight }]}>
+            인디 게임을 위한 1분 연동 클라우드 리더보드 및 인게임 QA 버그 리포트 수집 콘솔
           </Text>
 
-          <View style={styles.apiKeyBox}>
-            <View style={{ flex: 1, marginRight: 8 }}>
-              <Text style={styles.apiKeyLabel}>X-API-Key (Shadow Dungeon)</Text>
-              <Text style={styles.apiKeyText} numberOfLines={1}>
+          <View style={[styles.apiKeyBox, { backgroundColor: c.insetBg, borderColor: c.accent }]}>
+            <View style={{ flex: 1, marginRight: SPACING.sm }}>
+              <Text style={[styles.apiKeyLabel, { color: c.gold }]}>X-API-Key · Shadow Dungeon</Text>
+              <Text style={[styles.apiKeyText, { color: c.accent }]} numberOfLines={1}>
                 pl_live_shadow_dungeon_demo_key_2026
               </Text>
             </View>
             <TouchableOpacity
               accessibilityRole="button"
-              style={[styles.btn, styles.btnCyan, { paddingHorizontal: 10, paddingVertical: 6 }]}
+              accessibilityLabel="API Key 복사"
+              activeOpacity={0.85}
+              style={[styles.btnSm, { backgroundColor: c.accent }]}
               onPress={() => copyText('pl_live_shadow_dungeon_demo_key_2026', 'API Key 복사 완료!')}
             >
-              <Text style={styles.btnCyanText}>복사</Text>
+              <Text style={styles.btnPrimaryText}>복사</Text>
             </TouchableOpacity>
           </View>
 
-          <View style={{ gap: 8 }}>
-            <Text style={styles.subLabel}>실시간 글로벌 리더보드 TOP 3</Text>
+          <View style={{ gap: SPACING.sm }}>
+            <Text style={[styles.subLabel, { color: c.textLight }]}>실시간 글로벌 리더보드 TOP 3</Text>
             {[
-              { rank: '#1', rankColor: '#FFD166', name: 'IndieMaster_KR (Stage 5 Abyss)', pts: '24,500 PTS' },
-              { rank: '#2', rankColor: '#CBD5E1', name: 'PixelRunner (Stage 4 Boss)', pts: '18,200 PTS' },
-              { rank: '#3', rankColor: '#F97316', name: 'DevTester01 (Stage 3 Ruins)', pts: '12,900 PTS' },
+              { rank: '#1', rankColor: '#FFD166', name: 'IndieMaster_KR · Stage 5 Abyss', pts: '24,500 PTS' },
+              { rank: '#2', rankColor: '#CBD5E1', name: 'PixelRunner · Stage 4 Boss', pts: '18,200 PTS' },
+              { rank: '#3', rankColor: '#FB923C', name: 'DevTester01 · Stage 3 Ruins', pts: '12,900 PTS' },
             ].map((row) => (
-              <View key={row.rank} style={styles.listItem}>
+              <View
+                key={row.rank}
+                style={[styles.listItem, { backgroundColor: c.cardBg, borderColor: c.borderSubtle }]}
+              >
                 <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                   <Text style={[styles.listItemRank, { color: row.rankColor }]}>{row.rank}</Text>
-                  <Text style={styles.listItemName} numberOfLines={1}>{row.name}</Text>
+                  <Text style={[styles.listItemName, { color: c.text }]} numberOfLines={1}>
+                    {row.name}
+                  </Text>
                 </View>
-                <Text style={styles.listItemPts}>{row.pts}</Text>
+                <Text style={[styles.listItemPts, { color: c.accent }]}>{row.pts}</Text>
               </View>
             ))}
           </View>
 
           <TouchableOpacity
             accessibilityRole="button"
-            style={[styles.btn, styles.btnPurple, { justifyContent: 'center' }]}
+            activeOpacity={0.85}
+            style={[styles.btn, { backgroundColor: c.violetSoft, borderWidth: 1, borderColor: c.violet }]}
             onPress={onOpenPlayloopBaas}
           >
-            <Text style={styles.btnPurpleText}>⚡ Unity C# / Godot 4 SDK 자동 생성 코드 받기</Text>
+            <Text style={[styles.btnVioletText, { color: isDark ? '#E9D5FF' : c.violet }]}>
+              ⚡ Unity C# / Godot 4 SDK 자동 생성 코드 받기
+            </Text>
           </TouchableOpacity>
         </View>
 
         {/* MOD_03: AI Code Reviewer */}
-        <View style={styles.panel}>
-          <View style={styles.panelHeader}>
-            <Text accessibilityRole="header" aria-level={2} style={[styles.panelHeaderTitle, { color: '#A855F7' }]}>
-              ⚡ MOD_03 // AI SCRIPT CODE AUDITOR
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: c.surface, borderColor: c.border },
+            webCardShadow(isDark),
+          ]}
+        >
+          <View style={[styles.panelHeader, { borderBottomColor: c.borderSubtle }]}>
+            <Text
+              accessibilityRole="header"
+              aria-level={2}
+              style={[styles.panelHeaderTitle, { color: c.violet }]}
+            >
+              ⚡ AI SCRIPT CODE AUDITOR
             </Text>
-            <View style={[styles.liveBadge, { backgroundColor: '#A855F7' }]}>
-              <Text style={[styles.liveBadgeText, { color: '#FFFFFF' }]}>STATIC REVIEW</Text>
+            <View style={[styles.statusBadge, { backgroundColor: c.violetSoft, borderColor: c.violet }]}>
+              <Text style={[styles.statusBadgeText, { color: isDark ? '#E9D5FF' : c.violet }]}>
+                STATIC REVIEW
+              </Text>
             </View>
           </View>
-          <Text style={styles.panelSubtitle}>
-            C# / GDScript의 Update() 내 무거운 호출 및 GC Alloc 렉을 1초 만에 감사합니다.
+          <Text style={[styles.panelSubtitle, { color: c.textLight }]}>
+            C# / GDScript의 Update() 내 무거운 호출 및 GC Alloc 렉을 1초 만에 진단하고 리팩토링합니다
           </Text>
 
-          <View style={styles.scoreBar}>
-            <Text style={styles.scoreText}>
-              📊 스크립트 최적화 점수: {auditScore} / 100점
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={[styles.scoreBar, { backgroundColor: c.insetBg, borderColor: c.border }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
+              <Text style={[styles.scoreText, { color: auditScore >= 90 ? c.emerald : c.gold }]}>
+                {auditScore >= 90 ? '✅' : '📊'} 최적화 점수: {auditScore} / 100점
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
               <TouchableOpacity
                 accessibilityRole="button"
-                style={[styles.btn, styles.btnOutline, { paddingHorizontal: 8, paddingVertical: 4 }]}
+                activeOpacity={0.85}
+                style={[styles.btnXs, { borderColor: c.border, backgroundColor: c.cardBg }]}
                 onPress={() => {
                   const next = audited ? 45 : 96;
                   setAuditScore(next);
@@ -262,78 +348,91 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
                   showToast(next >= 90 ? '리팩토링 적용 기준 96점 달성!' : '원본 스크립트 정적 검사 완료');
                 }}
               >
-                <Text style={[styles.btnOutlineText, { fontSize: 11 }]}>재검사</Text>
+                <Text style={[styles.btnXsText, { color: c.text }]}>재검사</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
-                style={[styles.btn, styles.btnOutline, { paddingHorizontal: 8, paddingVertical: 4, borderColor: '#A855F7' }]}
+                activeOpacity={0.85}
+                style={[styles.btnXs, { borderColor: c.violet, backgroundColor: c.violetSoft }]}
                 onPress={onOpenErrorWiki}
               >
-                <Text style={[styles.btnOutlineText, { fontSize: 11, color: '#E9D5FF' }]}>에러 진단</Text>
+                <Text style={[styles.btnXsText, { color: isDark ? '#E9D5FF' : c.violet }]}>에러 진단</Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          <View style={{ gap: 6 }}>
-            <View style={styles.critLine}>
-              <Text style={styles.critText}>
-                <Text style={{ fontWeight: '900' }}>[CRITICAL]</Text> Update() 내 GameObject.Find("Player") 호출 (매 프레임 씬 순회)
+          <View style={{ gap: SPACING.sm }}>
+            <View style={[styles.critLine, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#FEF2F2' }]}>
+              <Text style={[styles.critText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}>
+                <Text style={{ fontWeight: '900' }}>[CRITICAL]</Text> Update() 내 GameObject.Find("Player") 호출
               </Text>
             </View>
-            <View style={styles.critLine}>
-              <Text style={styles.critText}>
+            <View style={[styles.critLine, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#FEF2F2' }]}>
+              <Text style={[styles.critText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}>
                 <Text style={{ fontWeight: '900' }}>[CRITICAL]</Text> Update() 내 GetComponent&lt;Rigidbody2D&gt;() 반복 호출
               </Text>
             </View>
-            <View style={styles.warnLine}>
-              <Text style={styles.warnText}>
-                <Text style={{ fontWeight: '900' }}>[WARNING]</Text> 이동 수식에 Time.deltaTime 누락 (모니터 주사율 의존)
+            <View style={[styles.warnLine, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FFFBEB' }]}>
+              <Text style={[styles.warnText, { color: isDark ? '#FDE68A' : '#B45309' }]}>
+                <Text style={{ fontWeight: '900' }}>[WARNING]</Text> 이동 수식에 Time.deltaTime 누락 (주사율 의존)
               </Text>
             </View>
           </View>
 
-          <View style={styles.codePreview}>
-            <Text style={styles.codePreviewText}>{REFACTORED_CODE}</Text>
+          <View style={[styles.codePreview, { backgroundColor: c.insetBg, borderColor: c.border }]}>
+            <Text style={[styles.codePreviewText, { color: isDark ? '#67E8F9' : '#0369A1' }]}>
+              {REFACTORED_CODE}
+            </Text>
           </View>
 
           <TouchableOpacity
             accessibilityRole="button"
-            style={[styles.btn, styles.btnCyan, { justifyContent: 'center' }]}
+            activeOpacity={0.85}
+            style={[styles.btn, styles.btnPrimary, { backgroundColor: c.accent }]}
             onPress={() => copyText(REFACTORED_CODE, '리팩토링 최적화 코드 복사 완료!')}
           >
-            <Text style={styles.btnCyanText}>📋 60FPS 방어 리팩토링 코드 복사</Text>
+            <Text style={styles.btnPrimaryText}>📋 60FPS 방어 리팩토링 코드 복사</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {/* 3. DevLog Series & Milestone Progress */}
-      <View style={styles.interactiveBox}>
+      <View
+        style={[
+          styles.interactiveBox,
+          { backgroundColor: c.surface, borderColor: c.accent },
+          webCardShadow(isDark),
+        ]}
+      >
         <View style={styles.seriesHeaderRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <View style={styles.seriesBadge}>
-              <Text style={styles.seriesBadgeText}>📚 SERIES // 섀도우 던전 개발기</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' }}>
+            <View style={[styles.seriesBadge, { backgroundColor: c.violet }]}>
+              <Text style={styles.seriesBadgeText}>📚 SERIES · 섀도우 던전 개발기</Text>
             </View>
-            <Text style={styles.milestoneText}>마일스톤 달성률 80% (출시 임박 단계)</Text>
+            <Text style={[styles.milestoneText, { color: c.gold }]}>
+              마일스톤 달성률 80% (출시 임박)
+            </Text>
           </View>
           <TouchableOpacity
             accessibilityRole="button"
-            style={[styles.btn, styles.btnGold, { paddingHorizontal: 12, paddingVertical: 6 }]}
+            activeOpacity={0.85}
+            style={[styles.btnSm, { backgroundColor: '#FFD166', paddingHorizontal: SPACING.md }]}
             onPress={onOpenPixelStudio}
           >
-            <Text style={styles.btnGoldText}>🎨 도트 스튜디오에서 리믹스(포크)하기</Text>
+            <Text style={styles.btnPrimaryText}>🎨 도트 스튜디오에서 리믹스</Text>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.progressBar}>
-          <View style={styles.progressFill} />
+        <View style={[styles.progressBar, { backgroundColor: c.pillBg }]}>
+          <View style={[styles.progressFill, { backgroundColor: c.accent }]} />
         </View>
 
-        <Text style={styles.seriesTitle}>
+        <Text style={[styles.seriesTitle, { color: c.text }]}>
           [개발일지 #4] 핵심 보스전 페이즈 패턴 구현 및 8비트 칩튠 사운드 적용기
         </Text>
-        <Text style={styles.seriesDesc}>
+        <Text style={[styles.seriesDesc, { color: c.textLight }]}>
           오늘 업데이트로 보스 2페이즈 레이저 난사 패턴을 추가하고 코요테 타임(Coyote Time) 점프 보정을 적용했습니다.
-          오브젝트 풀링을 적용해 가비지 컬렉터 렉 없이 저사양 기기에서도 안정적인 60FPS를 방어합니다!
+          오브젝트 풀링을 적용해 가비지 컬렉터 렉 없이 저사양 기기에서도 안정적인 60FPS를 방어합니다.
         </Text>
 
         <View style={styles.tagRow}>
@@ -341,10 +440,11 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
             <TouchableOpacity
               key={tag}
               accessibilityRole="button"
+              activeOpacity={0.8}
               onPress={() => onTagClick(tag)}
-              style={styles.tagChip}
+              style={[styles.tagChip, { backgroundColor: c.cardBg, borderColor: c.border }]}
             >
-              <Text style={styles.tagChipText}>#{tag}</Text>
+              <Text style={[styles.tagChipText, { color: c.accent }]}>#{tag}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -355,175 +455,188 @@ export const V3StationDashboard: React.FC<V3StationDashboardProps> = ({
 
 const styles = StyleSheet.create({
   wrapper: {
-    gap: 20,
-    marginBottom: 18,
+    gap: SPACING.xxl,
+    marginBottom: SPACING.xl,
   },
   toastBanner: {
-    backgroundColor: '#10B981',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 6,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.md,
     alignSelf: 'flex-end',
   },
   toastText: {
     color: '#090B10',
     fontWeight: '800',
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: MONO_FONT,
   },
   sectionBlock: {
-    gap: 10,
+    gap: SPACING.md,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: 18,
+    lineHeight: 24,
     fontWeight: '900',
+    letterSpacing: -0.3,
+  },
+  sectionPill: {
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  sectionPillText: {
+    fontSize: 11,
+    fontWeight: '800',
     fontFamily: MONO_FONT,
+    letterSpacing: 0.6,
   },
   showcaseGrid: {
-    gap: 14,
+    gap: SPACING.lg,
   },
   showcaseCard: {
     flex: 1,
-    backgroundColor: '#111420',
-    borderWidth: 1.5,
-    borderColor: '#2A3047',
-    borderRadius: 8,
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
     overflow: 'hidden',
     position: 'relative',
   },
+  topAccentBar: {
+    height: 3,
+    width: '100%',
+  },
   badgeRank: {
     position: 'absolute',
-    top: 10,
-    left: 10,
-    paddingHorizontal: 8,
+    top: 14,
+    left: 12,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 4,
+    borderRadius: RADIUS.sm,
     zIndex: 2,
   },
   badgeRankText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '900',
     fontFamily: MONO_FONT,
   },
   cardThumb: {
-    height: 126,
-    backgroundColor: '#1A1F33',
+    height: 124,
     justifyContent: 'center',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#2A3047',
   },
   cardThumbEmoji: {
-    fontSize: 38,
+    fontSize: 40,
   },
   cardBody: {
-    padding: 14,
-    gap: 8,
+    padding: SPACING.lg,
+    gap: SPACING.sm,
     flex: 1,
   },
   cardTitle: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '800',
-    color: '#F8FAFC',
+    letterSpacing: -0.2,
   },
   cardMeta: {
-    fontSize: 12,
-    color: '#94A3B8',
+    fontSize: 12.5,
+    lineHeight: 18,
     fontFamily: MONO_FONT,
   },
   cardDesc: {
-    fontSize: 13,
-    color: '#94A3B8',
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 22,
   },
   cardActions: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 6,
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
   },
   splitGrid: {
-    gap: 18,
+    gap: SPACING.xl,
   },
   panel: {
     flex: 1,
-    backgroundColor: '#111420',
-    borderWidth: 1.5,
-    borderColor: '#2A3047',
-    borderRadius: 8,
-    padding: 16,
-    gap: 12,
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xl,
+    gap: SPACING.md,
   },
   panelHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#2A3047',
-    paddingBottom: 10,
-    gap: 8,
+    paddingBottom: SPACING.md,
+    gap: SPACING.sm,
   },
   panelHeaderTitle: {
     fontWeight: '900',
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 20,
     fontFamily: MONO_FONT,
+    letterSpacing: 0.3,
     flexShrink: 1,
   },
-  liveBadge: {
-    backgroundColor: '#00E5FF',
-    paddingHorizontal: 8,
+  statusBadge: {
+    borderWidth: 1,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: RADIUS.pill,
   },
-  liveBadgeText: {
-    color: '#090B10',
-    fontWeight: '900',
+  statusBadgeText: {
+    fontWeight: '800',
     fontSize: 11,
     fontFamily: MONO_FONT,
   },
   panelSubtitle: {
-    fontSize: 13,
-    color: '#94A3B8',
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 22,
   },
   apiKeyBox: {
-    backgroundColor: '#05070B',
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#00E5FF',
-    borderRadius: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   apiKeyLabel: {
-    fontSize: 11,
-    color: '#FFD166',
+    fontSize: 11.5,
+    fontWeight: '700',
     fontFamily: MONO_FONT,
   },
   apiKeyText: {
-    color: '#00E5FF',
     fontFamily: MONO_FONT,
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
     marginTop: 2,
   },
   subLabel: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#94A3B8',
     fontFamily: MONO_FONT,
+    letterSpacing: 0.3,
   },
   listItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: '#161A29',
-    borderRadius: 6,
-    gap: 8,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    gap: SPACING.sm,
   },
   listItemRank: {
     fontWeight: '900',
@@ -532,187 +645,179 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   listItemName: {
-    color: '#F8FAFC',
-    fontSize: 12.5,
+    fontSize: 13.5,
+    fontWeight: '600',
     flexShrink: 1,
   },
   listItemPts: {
-    color: '#00E5FF',
     fontWeight: '800',
     fontFamily: MONO_FONT,
-    fontSize: 12.5,
+    fontSize: 13,
   },
   scoreBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#05070B',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 6,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#2A3047',
-    gap: 8,
+    gap: SPACING.sm,
     flexWrap: 'wrap',
   },
   scoreText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
-    color: '#FFD166',
     fontFamily: MONO_FONT,
   },
   critLine: {
-    paddingLeft: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderLeftWidth: 3,
     borderLeftColor: '#EF4444',
+    borderRadius: RADIUS.sm,
   },
   critText: {
-    color: '#FCA5A5',
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 19,
   },
   warnLine: {
-    paddingLeft: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderLeftWidth: 3,
     borderLeftColor: '#F59E0B',
+    borderRadius: RADIUS.sm,
   },
   warnText: {
-    color: '#FDE68A',
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 19,
   },
   codePreview: {
-    backgroundColor: '#05070B',
     borderWidth: 1,
-    borderColor: '#2A3047',
-    borderRadius: 6,
-    padding: 12,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
   },
   codePreviewText: {
     fontFamily: MONO_FONT,
-    fontSize: 11.5,
-    lineHeight: 17,
-    color: '#67E8F9',
+    fontSize: 12.5,
+    lineHeight: 19,
   },
   interactiveBox: {
-    backgroundColor: '#141826',
-    borderWidth: 2,
-    borderColor: '#00E5FF',
-    borderRadius: 8,
-    padding: 18,
-    gap: 12,
+    borderWidth: 1.5,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.xl,
+    gap: SPACING.md,
   },
   seriesHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: SPACING.sm,
   },
   seriesBadge: {
-    backgroundColor: '#A855F7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
   },
   seriesBadgeText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '900',
     fontFamily: MONO_FONT,
   },
   milestoneText: {
-    color: '#FFD166',
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '800',
     fontFamily: MONO_FONT,
   },
   progressBar: {
     height: 8,
-    backgroundColor: '#1E293B',
-    borderRadius: 4,
+    borderRadius: RADIUS.pill,
     overflow: 'hidden',
   },
   progressFill: {
     width: '80%',
     height: '100%',
-    backgroundColor: '#00E5FF',
+    borderRadius: RADIUS.pill,
   },
   seriesTitle: {
-    fontSize: 16.5,
+    fontSize: 17,
+    lineHeight: 24,
     fontWeight: '800',
-    color: '#F8FAFC',
+    letterSpacing: -0.2,
   },
   seriesDesc: {
-    fontSize: 13.5,
-    color: '#94A3B8',
-    lineHeight: 21,
+    fontSize: 14,
+    lineHeight: 23,
   },
   tagRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: SPACING.sm,
   },
   tagChip: {
-    backgroundColor: '#111420',
     borderWidth: 1,
-    borderColor: '#2A3047',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    minHeight: 32,
+    justifyContent: 'center',
   },
   tagChipText: {
-    fontSize: 11,
-    color: '#00E5FF',
+    fontSize: 12,
     fontFamily: MONO_FONT,
     fontWeight: '700',
   },
+  // Minimum 44px touch targets (UI/UX Pro Max accessibility standard)
   btn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 6,
+    minHeight: 44,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnCyan: {
-    backgroundColor: '#00E5FF',
+  btnSm: {
+    minHeight: 38,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  btnCyanText: {
-    color: '#090B10',
-    fontWeight: '800',
-    fontSize: 12.5,
-    fontFamily: MONO_FONT,
-  },
-  btnPurple: {
-    backgroundColor: '#1E1B4B',
+  btnXs: {
+    minHeight: 34,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
-    borderColor: '#A855F7',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  btnPurpleText: {
-    color: '#E9D5FF',
-    fontWeight: '800',
-    fontSize: 12.5,
+  btnXsText: {
+    fontSize: 12,
+    fontWeight: '700',
     fontFamily: MONO_FONT,
   },
-  btnGold: {
-    backgroundColor: '#FFD166',
-  },
-  btnGoldText: {
+  btnPrimary: {},
+  btnPrimaryText: {
     color: '#090B10',
     fontWeight: '800',
-    fontSize: 12,
+    fontSize: 13.5,
+    fontFamily: MONO_FONT,
+  },
+  btnVioletText: {
+    fontWeight: '800',
+    fontSize: 13,
     fontFamily: MONO_FONT,
   },
   btnOutline: {
-    backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#2A3047',
   },
   btnOutlineText: {
-    color: '#94A3B8',
     fontWeight: '700',
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontFamily: MONO_FONT,
   },
 });
-

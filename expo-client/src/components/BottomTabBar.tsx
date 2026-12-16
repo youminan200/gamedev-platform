@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { Theme } from '../theme';
+import { Theme, SPACING, RADIUS, TYPOGRAPHY } from '../theme';
 
 export type TabType = 'DevLogs' | 'AssetHub' | 'Profile';
 
@@ -11,74 +11,137 @@ interface Props {
 }
 
 export const BottomTabBar: React.FC<Props> = ({ currentTab, onTabChange, onPostClick }) => {
-  const activeTabBg = Theme.isDark ? 'rgba(255, 107, 44, 0.14)' : '#FFF7ED';
+  const c = Theme.colors;
+  const activeTabBg = Theme.isDark ? 'rgba(34, 211, 238, 0.12)' : '#ECFEFF';
 
   return (
     <View
+      accessibilityRole="tablist"
       style={[
         styles.container,
         {
-          backgroundColor: Theme.colors.surface,
-          borderTopColor: Theme.colors.border,
+          backgroundColor: c.surface,
+          borderTopColor: c.border,
         },
         Platform.OS === 'web' && ({
-          boxShadow: Theme.isDark ? '0 -8px 24px rgba(0, 0, 0, 0.5)' : '0 -4px 14px rgba(15, 23, 42, 0.06)',
+          boxShadow: Theme.isDark
+            ? '0 -10px 28px rgba(0, 0, 0, 0.55)'
+            : '0 -4px 16px rgba(15, 23, 42, 0.07)',
+          backdropFilter: 'blur(12px)',
         } as any),
       ]}
     >
       <TouchableOpacity
+        accessibilityRole="tab"
+        accessibilityState={{ selected: currentTab === 'DevLogs' }}
+        accessibilityLabel="개발일지 피드"
+        activeOpacity={0.85}
         style={[
           styles.tabItem,
-          currentTab === 'DevLogs' && { backgroundColor: activeTabBg, borderColor: Theme.colors.primary, borderWidth: 1.5 }
+          currentTab === 'DevLogs' && {
+            backgroundColor: activeTabBg,
+            borderColor: c.accent,
+            borderWidth: 1.5,
+          },
         ]}
         onPress={() => onTabChange('DevLogs')}
       >
-        <Text style={[styles.tabCode, { color: currentTab === 'DevLogs' ? Theme.colors.primary : Theme.colors.textLight }]}>
+        <Text
+          style={[
+            styles.tabCode,
+            { color: currentTab === 'DevLogs' ? c.accent : c.textLight },
+          ]}
+        >
           🔥 피드
         </Text>
-        <Text style={[styles.tabLabel, { color: Theme.colors.text }, currentTab === 'DevLogs' && { color: Theme.colors.primary }]}>
-          개발일지 &amp; 펄스
+        <Text
+          style={[
+            styles.tabLabel,
+            { color: currentTab === 'DevLogs' ? c.accent : c.text },
+          ]}
+        >
+          개발일지
         </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="새 개발일지 작성"
         style={[
           styles.postButton,
-          { backgroundColor: Theme.colors.primary },
-          Platform.OS === 'web' && ({ boxShadow: '0 4px 14px rgba(255, 107, 44, 0.42)' } as any),
+          { backgroundColor: c.accent },
+          Platform.OS === 'web' && ({
+            boxShadow: '0 4px 16px rgba(34, 211, 238, 0.35)',
+          } as any),
         ]}
         onPress={onPostClick}
         activeOpacity={0.85}
       >
-        <Text style={styles.postButtonIcon}>+ 글쓰기</Text>
+        <Text style={styles.postButtonText}>+ 글쓰기</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
+        accessibilityRole="tab"
+        accessibilityState={{ selected: currentTab === 'AssetHub' }}
+        accessibilityLabel="무료 게임 에셋 창고"
+        activeOpacity={0.85}
         style={[
           styles.tabItem,
-          currentTab === 'AssetHub' && { backgroundColor: activeTabBg, borderColor: Theme.colors.primary, borderWidth: 1.5 }
+          currentTab === 'AssetHub' && {
+            backgroundColor: activeTabBg,
+            borderColor: c.accent,
+            borderWidth: 1.5,
+          },
         ]}
         onPress={() => onTabChange('AssetHub')}
       >
-        <Text style={[styles.tabCode, { color: currentTab === 'AssetHub' ? Theme.colors.primary : Theme.colors.textLight }]}>
-          🧊 에셋 포지
+        <Text
+          style={[
+            styles.tabCode,
+            { color: currentTab === 'AssetHub' ? c.accent : c.textLight },
+          ]}
+        >
+          🧊 에셋
         </Text>
-        <Text style={[styles.tabLabel, { color: Theme.colors.text }, currentTab === 'AssetHub' && { color: Theme.colors.primary }]}>
-          무료 에셋 창고
+        <Text
+          style={[
+            styles.tabLabel,
+            { color: currentTab === 'AssetHub' ? c.accent : c.text },
+          ]}
+        >
+          무료 창고
         </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
+        accessibilityRole="tab"
+        accessibilityState={{ selected: currentTab === 'Profile' }}
+        accessibilityLabel="내 스튜디오 프로필"
+        activeOpacity={0.85}
         style={[
           styles.tabItem,
-          currentTab === 'Profile' && { backgroundColor: activeTabBg, borderColor: Theme.colors.primary, borderWidth: 1.5 }
+          currentTab === 'Profile' && {
+            backgroundColor: activeTabBg,
+            borderColor: c.accent,
+            borderWidth: 1.5,
+          },
         ]}
         onPress={() => onTabChange('Profile')}
       >
-        <Text style={[styles.tabCode, { color: currentTab === 'Profile' ? Theme.colors.primary : Theme.colors.textLight }]}>
+        <Text
+          style={[
+            styles.tabCode,
+            { color: currentTab === 'Profile' ? c.accent : c.textLight },
+          ]}
+        >
           👤 스튜디오
         </Text>
-        <Text style={[styles.tabLabel, { color: Theme.colors.text }, currentTab === 'Profile' && { color: Theme.colors.primary }]}>
+        <Text
+          style={[
+            styles.tabLabel,
+            { color: currentTab === 'Profile' ? c.accent : c.text },
+          ]}
+        >
           내 프로필
         </Text>
       </TouchableOpacity>
@@ -89,45 +152,43 @@ export const BottomTabBar: React.FC<Props> = ({ currentTab, onTabChange, onPostC
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    height: 64,
+    height: 68,
     borderTopWidth: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    gap: 8,
+    paddingHorizontal: SPACING.md,
+    gap: SPACING.sm,
   },
   tabItem: {
     flex: 1,
-    height: 46,
-    borderRadius: 10,
+    minHeight: 48,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: SPACING.xs,
   },
   tabCode: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
-    fontFamily: 'monospace',
-    letterSpacing: 0.4,
+    fontFamily: TYPOGRAPHY.mono,
+    letterSpacing: 0.3,
   },
   tabLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
-    marginTop: 1,
+    marginTop: 2,
   },
   postButton: {
-    paddingHorizontal: 16,
-    height: 44,
-    borderRadius: 10,
-    justifyContent: 'center',
+    paddingHorizontal: SPACING.lg,
+    minHeight: 46,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
-    elevation: 4,
+    justifyContent: 'center',
   },
-  postButtonIcon: {
-    color: '#FFFFFF',
-    fontSize: 12,
+  postButtonText: {
+    color: '#090B10',
+    fontSize: 13,
     fontWeight: '900',
-    fontFamily: 'monospace',
-    letterSpacing: 0.4,
+    fontFamily: TYPOGRAPHY.mono,
   },
 });
