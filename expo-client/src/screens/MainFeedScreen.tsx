@@ -31,7 +31,13 @@ import { AchievementsModal } from '../components/AchievementsModal';
 import { DiscoveryFeedModal } from '../components/DiscoveryFeedModal';
 import { DevQnaModal } from '../components/DevQnaModal';
 import { V3StationDashboard } from '../components/V3StationDashboard';
+import { StudioEmbedModal, StudioToolKey } from '../components/StudioEmbedModal';
 import { updateWebSeo, SECTION_SEO_MAP } from '../utils/seo';
+import {
+  isWebPushEnabled,
+  requestBrowserPushPermission,
+  sendBrowserNotification,
+} from '../utils/notifications';
 
 interface Props {
   onDevLogClick: (id: string) => void;
@@ -87,6 +93,9 @@ export const MainFeedScreen: React.FC<Props> = ({ onDevLogClick, onPostClick, on
   const [achievementsOpen, setAchievementsOpen] = useState<boolean>(false);
   const [discoveryOpen, setDiscoveryOpen] = useState<boolean>(false);
   const [qnaOpen, setQnaOpen] = useState<boolean>(false);
+  const [studioEmbedOpen, setStudioEmbedOpen] = useState<boolean>(false);
+  const [studioEmbedTool, setStudioEmbedTool] = useState<StudioToolKey>('pixel');
+  const [pushEnabled, setPushEnabled] = useState<boolean>(() => isWebPushEnabled());
   const [weeklyRankMap, setWeeklyRankMap] = useState<Record<string, number>>({});
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => ApiClient.getBookmarks('devlog'));
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -920,6 +929,13 @@ public class EnemyFollowOptimized : MonoBehaviour
             setNotifications((prev) => [payload.item, ...prev]);
             setUnreadCount((c) => c + 1);
             setLiveToastNotif(payload.item);
+            sendBrowserNotification(
+              'DevGround // 도트·인디공방 알림',
+              payload.item.message || payload.item.title || '새로운 알림이 도착했습니다.',
+              payload.item.ref_type === 'devlog' && payload.item.ref_id
+                ? `/?devlog=${encodeURIComponent(String(payload.item.ref_id))}`
+                : undefined
+            );
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => setLiveToastNotif(null), 4500);
           }
@@ -1092,12 +1108,27 @@ public class EnemyFollowOptimized : MonoBehaviour
             {Platform.OS === 'web' && (
               <TouchableOpacity
                 accessibilityRole="button"
-                style={[styles.quietAction, { backgroundColor: '#FFD166', borderColor: '#FFD166' }]}
-                onPress={() => setPixelStudioOpen(true)}
+                style={[styles.quietAction, pushEnabled && { borderColor: Theme.colors.emerald }]}
+                onPress={async () => {
+                  const res = await requestBrowserPushPermission();
+                  setPushEnabled(res === 'granted');
+                }}
               >
-                <Text style={[styles.quietActionText, { color: '#090B10', fontWeight: '800', fontFamily: 'monospace' }]}>🎨 도트 스튜디오</Text>
+                <Text style={[styles.quietActionText, pushEnabled && { color: Theme.colors.emerald }]}>
+                  {pushEnabled ? '🔔 알림 ON' : '🔕 알림 켜기'}
+                </Text>
               </TouchableOpacity>
             )}
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={[styles.quietAction, { backgroundColor: '#FFD166', borderColor: '#FFD166' }]}
+              onPress={() => {
+                setStudioEmbedTool('pixel');
+                setStudioEmbedOpen(true);
+              }}
+            >
+              <Text style={[styles.quietActionText, { color: '#090B10', fontWeight: '800', fontFamily: 'monospace' }]}>🎨 도트 스튜디오</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               accessibilityRole="button"
               style={[styles.quietAction, { backgroundColor: '#00E5FF', borderColor: '#00E5FF' }]}
@@ -1589,11 +1620,8 @@ public class EnemyFollowOptimized : MonoBehaviour
             windowWidth={windowWidth}
             onOpenPlayloopBaas={() => setPlayloopBaasOpen(true)}
             onOpenPixelStudio={() => {
-              if (Platform.OS === 'web') {
-                setPixelStudioOpen(true);
-              } else {
-                Linking.openURL('https://gamedev-platform-expo-client.vercel.app/pixel-studio.html').catch(() => {});
-              }
+              setStudioEmbedTool('pixel');
+              setStudioEmbedOpen(true);
             }}
             onOpenShowcase={(game) => {
               setPreviewGame(game);
@@ -7331,6 +7359,12 @@ public class EnemyFollowOptimized : MonoBehaviour
         onOpenQna={() => setQnaOpen(true)}
         onOpenSteamGrowth={() => setSteamGrowthOpen(true)}
         onToggleTheme={handleToggleTheme}
+      />
+
+      <StudioEmbedModal
+        visible={studioEmbedOpen}
+        initialTool={studioEmbedTool}
+        onClose={() => setStudioEmbedOpen(false)}
       />
 
       {liveToastNotif && (

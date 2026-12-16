@@ -11,6 +11,7 @@ import { DetailScreen } from './src/screens/DetailScreen';
 import { SignupScreen } from './src/screens/SignupScreen';
 import { AssetFeedScreen } from './src/screens/AssetFeedScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
+import { DeveloperPortfolioScreen } from './src/screens/DeveloperPortfolioScreen';
 import { BottomTabBar, TabType } from './src/components/BottomTabBar';
 import { updateWebSeo, SECTION_SEO_MAP } from './src/utils/seo';
 
@@ -22,6 +23,7 @@ type ScreenState =
   | { type: 'MainFeed' }
   | { type: 'AssetHub' }
   | { type: 'Profile' }
+  | { type: 'Portfolio'; handle: string }
   | { type: 'Detail'; id: string }
   | { type: 'Posting' };
 
@@ -120,7 +122,10 @@ export default function App() {
       const params = new URLSearchParams(window.location.search);
       const sharedDevlogId = params.get('devlog');
       const sharedAssetId = params.get('asset');
-      if (sharedDevlogId) {
+      const portfolioHandle = params.get('dev');
+      if (portfolioHandle) {
+        setCurrentScreen({ type: 'Portfolio', handle: portfolioHandle });
+      } else if (sharedDevlogId) {
         setCurrentScreen({ type: 'Detail', id: sharedDevlogId });
       } else if (sharedAssetId || params.get('view') === 'assets') {
         setPendingAssetId(sharedAssetId);
@@ -264,6 +269,21 @@ export default function App() {
           onLogout={() => {
             ApiClient.logout();
             setUsername(null);
+            setActiveTab('DevLogs');
+            setCurrentScreen({ type: 'MainFeed' });
+          }}
+          onDevLogClick={(id) => setCurrentScreen({ type: 'Detail', id })}
+        />
+      );
+      break;
+    case 'Portfolio':
+      content = (
+        <DeveloperPortfolioScreen
+          handle={currentScreen.handle}
+          onBack={() => {
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              window.history.replaceState({}, document.title, window.location.pathname);
+            }
             setActiveTab('DevLogs');
             setCurrentScreen({ type: 'MainFeed' });
           }}
