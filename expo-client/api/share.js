@@ -4,7 +4,7 @@
 const SITE_URL = (
   process.env.SITE_URL ||
   process.env.EXPO_PUBLIC_SITE_URL ||
-  'https://gamedev-platform-expo-client.vercel.app'
+  'https://indiedock.vercel.app'
 ).replace(/\/$/, '');
 
 const API_BASE = (

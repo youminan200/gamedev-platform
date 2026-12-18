@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 > nul
 echo ============================================================
-echo   🚀 DevGround (gamedev-platform-expo-client.vercel.app) 배포기
+echo   🚀 IndieDock (indiedock.vercel.app) 배포기
 echo ============================================================
 cd /d "E:\gamedev-platform"
 
@@ -19,7 +19,7 @@ if errorlevel 1 (
 echo [1/3] 변경사항을 커밋하고 main 브랜치에 반영합니다...
 "%GIT_EXE%" checkout main
 "%GIT_EXE%" add -A
-"%GIT_EXE%" commit -m "feat(brand): rebrand platform to IndieDock (인디독) for unique Google/Naver SEO #1 ranking"
+"%GIT_EXE%" commit -m "chore(domain): set official canonical domain to indiedock.vercel.app"
 
 echo [2/3] Expo 웹 빌드 및 SEO 메타 태그를 생성·검증합니다...
 cd /d "E:\gamedev-platform\expo-client"
@@ -35,6 +35,6 @@ cd /d "E:\gamedev-platform"
 "%GIT_EXE%" push origin main
 
 echo.
-echo ✅ https://gamedev-platform-expo-client.vercel.app/ 업데이트 배포가 완료되었습니다!
+echo ✅ https://indiedock.vercel.app/ 업데이트 배포가 완료되었습니다!
 pause
 

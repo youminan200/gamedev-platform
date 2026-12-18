@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 export const DEFAULT_SITE_URL =
-  (process.env.EXPO_PUBLIC_SITE_URL || 'https://gamedev-platform-expo-client.vercel.app').replace(/\/$/, '');
+  (process.env.EXPO_PUBLIC_SITE_URL || 'https://indiedock.vercel.app').replace(/\/$/, '');
 
 export interface WebSeoMeta {
   title: string;

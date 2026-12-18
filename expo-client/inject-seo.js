@@ -7,12 +7,12 @@ const htmlPath = path.join(distDir, 'index.html');
 
 // =========================================================================
 // [배포 환경 설정] 커스텀 도메인 연결 시 Vercel 환경변수 SITE_URL 설정
-// 예: SITE_URL=https://devground.kr
+// 예: SITE_URL=https://indiedock.kr
 // =========================================================================
 const SITE_URL = (
   process.env.SITE_URL ||
   process.env.EXPO_PUBLIC_SITE_URL ||
-  'https://gamedev-platform-expo-client.vercel.app'
+  'https://indiedock.vercel.app'
 ).replace(/\/$/, '');
 
 const API_BASE_URL = (
